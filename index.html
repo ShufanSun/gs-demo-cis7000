@@ -70,7 +70,7 @@ th{color:var(--dim);font-weight:500}
       <button class="chip" id="cams" type="button" aria-pressed="true">Capture cameras</button>
       <button class="chip" id="fly" type="button" aria-pressed="false">Fly the capture path</button>
       <button class="chip" id="erase" type="button" aria-pressed="false">Erase with SplatEdit</button>
-      <button class="chip" id="orbit" type="button" aria-pressed="true">Auto-orbit</button>
+      <button class="chip" id="orbit" type="button" aria-pressed="false">Auto-orbit</button>
     </div>
   </div>
 </section>
@@ -247,7 +247,7 @@ try {
   const target = new THREE.Vector3(0, 0, 0);
   camera.position.set(...meta.start); camera.near = 0.01; camera.far = 50; camera.fov = 60;
   const controls = new OrbitControls(camera, cv); controls.target.copy(target); controls.enableDamping = true;
-  controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.6; controls.update();
+  controls.autoRotate = false; controls.autoRotateSpeed = 0.6; controls.update();   // still by default; the chip turns it on
   const heroRO = new ResizeObserver(() => { const w = hero.clientWidth, h = hero.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });
   heroRO.observe(hero);
 
