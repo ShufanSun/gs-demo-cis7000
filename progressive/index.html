@@ -109,13 +109,15 @@ import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 const $ = id => document.getElementById(id), status = $("status");
 const say = t => { status.textContent = t; status.hidden = !t; };
 for (const b of document.querySelectorAll(".cp")) b.addEventListener("click", () => {
-  const txt = b.parentElement.textContent.replace(/^Copy/, "");
+  const txt = [...b.parentElement.childNodes].filter(n => n !== b).map(n => n.textContent).join("");   // the code, without the button's label
   navigator.clipboard.writeText(txt).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200); }, () => {});
 });
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const getJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`could not load ${url} (HTTP ${r.status})`); return r.json(); };
+const loaded = (m, url) => m.initialized.catch(e => { throw new Error(`could not load ${url} (${e && e.message ? e.message : e})`); });
 try {
-  const meta = await (await fetch("../data/cams.json")).json();
-  const R = await (await fetch("data/prog.json")).json(), S = R.snaps, ST = R.stages;
+  const meta = await getJSON("../data/cams.json");
+  const R = await getJSON("data/prog.json"), S = R.snaps, ST = R.stages;
   // ---- charts: one measure each, x = photos used
   const chart = (el, pts, ymin, ymax, ticks, col, fmt) => {
     const W = el.clientWidth, H = el.clientHeight, L = 44, Rr = 14, T = 12, B = 24;
@@ -164,11 +166,11 @@ try {
   // ---- snapshots: Spark draws every attached SplatMesh, so only the shown one stays attached
   const snaps = S.map(p => ({ ...p, mesh: null, ready: false }));
   let cur = -1;
-  const load = i => { const m = new SplatMesh({ url: `data/snaps/${snaps[i].snap}` }); snaps[i].mesh = m; world.add(m); return m.initialized.then(() => { snaps[i].ready = true; if (i !== cur) world.remove(m); }); };
+  const load = i => { const url = `data/snaps/${snaps[i].snap}`, m = new SplatMesh({ url }); snaps[i].mesh = m; world.add(m); return loaded(m, url).then(() => { snaps[i].ready = true; if (i !== cur) world.remove(m); }); };
   const showSnap = i => { if (i === cur || !snaps[i].ready) return; snaps.forEach((s, j) => { if (s.ready) { if (j === i) world.add(s.mesh); else world.remove(s.mesh); } }); cur = i; };
   say("Loading the splat…");
   cur = snaps.length - 1; await load(snaps.length - 1); say("");
-  (async () => { for (let i = 0; i < snaps.length - 1; i++) await load(i); })();
+  (async () => { for (let i = 0; i < snaps.length - 1; i++) await load(i); })().catch(err => say(err && err.message ? err.message : String(err)));
 
   const setK = (k, tsec) => {   // k photos in; tsec = training clock (defaults to the end of stage k)
     const st = ST[k - 2];
@@ -202,7 +204,8 @@ try {
     controls.update(); renderer.render(scene, camera);
   });
 } catch (err) {
-  say("The 3D view could not start here (" + (err && err.message ? err.message : "error") + "). It needs WebGL2.");
+  const gl2 = !!document.createElement("canvas").getContext("webgl2");
+  say("The 3D view could not start here: " + (err && err.message ? err.message : "unknown error") + (gl2 ? "." : ". It needs WebGL2, which this browser does not provide."));
 }
 }
 </script>

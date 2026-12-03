@@ -73,7 +73,7 @@ th{color:var(--dim);font-weight:500}
     <div class="row">
       <button class="chip" id="cams" type="button" aria-pressed="true">Capture cameras</button>
       <button class="chip" id="fly" type="button" aria-pressed="false">Fly the capture path</button>
-      <button class="chip" id="erase" type="button" aria-pressed="false" title="Spark's SplatEdit hides every Gaussian inside a sphere at the centre of the scene, live, without changing the file">Erase with SplatEdit</button>
+      <button class="chip" id="erase" type="button" aria-pressed="false" title="Spark's SplatEdit hides every Gaussian inside a sphere around the red dress, live, without changing the file">Erase with SplatEdit</button>
       <button class="chip" id="orbit" type="button" aria-pressed="false">Auto-orbit</button>
     </div>
   </div>
@@ -112,6 +112,7 @@ import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 const renderer = new THREE.WebGLRenderer(); document.body.append(renderer.domElement);
 renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 100);
+camera.position.set(0, 0, 3);                // back from the splat; the default camera sits at its origin
 scene.add(new SparkRenderer({ renderer }));
 const splat = new SplatMesh({ url: "scene.splat" });   // .ply .spz .splat .ksplat .sog .rad
 scene.add(splat);
@@ -196,7 +197,7 @@ worldlabs operations download OPERATION_ID --out scene</pre>
 # gsplat 1.5.3, 7,000 iterations, 37 s on one RTX 4090; writes snaps/*.splat and scene.ply</pre>
     <h3>3. Put it on the web (Spark)</h3>
     <p>Prefer to see the photos arrive one by one, with timings? See <a href="progressive/">adding cameras one at a time</a>.</p>
-    <p>Each saved stage is a <code>.splat</code> file (0.1 to 24.5 MB) loaded as a <code>SplatMesh</code>, as in Spark step 1. Code for all three steps is under <a href="#downloads">Scripts</a> below.</p>
+    <p>Each saved stage is a <code>.splat</code> file, compressed to <code>.spz</code> (0.07 to 13.2 MB) and loaded as a <code>SplatMesh</code>, as in Spark step 1. Code for all three steps is under <a href="#downloads">Scripts</a> below.</p>
   </section>
 
   <section id="physics">
@@ -252,12 +253,17 @@ import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, Sp
 const $ = id => document.getElementById(id), status = $("status");
 const say = t => { status.textContent = t; status.hidden = !t; };
 for (const b of document.querySelectorAll(".cp")) b.addEventListener("click", () => {
-  const txt = b.parentElement.textContent.replace(/^Copy/, "");
+  const txt = [...b.parentElement.childNodes].filter(n => n !== b).map(n => n.textContent).join("");   // the code, without the button's label
   navigator.clipboard.writeText(txt).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200); }, () => {});
 });
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// the eraser covers the red dress, in the splat's own (COLMAP) units: the centre of the red Gaussians under the dress
+// in the start view, and a radius that takes the whole dress and leaves the backdrop behind it
+const ERASE_CENTRE = [-1.4888, -0.3439, 2.577], ERASE_RADIUS = 1.8;
+const getJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`could not load ${url} (HTTP ${r.status})`); return r.json(); };
+const loaded = (m, url) => m.initialized.catch(e => { throw new Error(`could not load ${url} (${e && e.message ? e.message : e})`); });
 try {
-  const meta = await (await fetch("data/cams.json")).json();
+  const meta = await getJSON("data/cams.json");
   // ---- training curve (HTML/SVG sized to its box)
   const curve = $("curve"), S = meta.snaps;
   const drawCurve = () => {
@@ -285,23 +291,40 @@ try {
   camera.position.set(...meta.start); camera.near = 0.01; camera.far = 50; camera.fov = 60;
   const controls = new OrbitControls(camera, cv); controls.target.copy(target); controls.enableDamping = true;
   controls.autoRotate = false; controls.autoRotateSpeed = 0.6; controls.update();   // still by default; the chip turns it on
-  const heroRO = new ResizeObserver(() => { const w = hero.clientWidth, h = hero.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });
+  // fly-through: the capture camera's field of view, cropped to fill the canvas so nothing outside the photo shows
+  const tanH = Math.tan(meta.hfov_deg * Math.PI / 360), tanV = tanH / meta.aspect;
+  const flyFov = aspect => 2 * Math.atan(Math.min(tanV, tanH / aspect)) * 180 / Math.PI;
+  let flying = false, ft = 0;
+  const heroRO = new ResizeObserver(() => { const w = hero.clientWidth, h = hero.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; if (flying) camera.fov = flyFov(camera.aspect); camera.updateProjectionMatrix(); });
   heroRO.observe(hero);
+
+  // ---- SplatEdit eraser: a sphere around the red dress (MULTIPLY with opacity 0 hides what is inside)
+  const edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: 0.008 });
+  const ball = new SplatEditSdf({ type: SplatEditSdfType.SPHERE, radius: ERASE_RADIUS, opacity: 0 });
+  ball.position.set(...ERASE_CENTRE); edit.add(ball);
 
   // ---- training stages: load the final one first, the rest behind it
   const snaps = S.map(p => ({ ...p, mesh: null, ready: false }));
+  let cur = snaps.length - 1, want = cur, erased = false;   // want: the stage asked for; cur: the stage on screen
   // Spark draws every SplatMesh in the scene, hidden or not: only the shown stage stays attached
-  const load = i => { const m = new SplatMesh({ url: `data/snaps/iter_${String(snaps[i].iter).padStart(5, "0")}.splat` }); snaps[i].mesh = m; world.add(m); return m.initialized.then(() => { snaps[i].ready = true; if (i !== cur) world.remove(m); }); };
-  say("Loading the splat…");
-  let cur = snaps.length - 1;
-  await load(snaps.length - 1);
-  const show = i => {
-    if (!snaps[i].ready) return;
-    snaps.forEach((s, k) => { if (s.mesh && s.ready) { if (k === i) world.add(s.mesh); else world.remove(s.mesh); } }); cur = i;
-    $("step").value = i; $("slab").textContent = `iter ${snaps[i].iter} · ${snaps[i].heldout_psnr.toFixed(1)} dB`;
+  const load = i => {
+    const url = `data/snaps/iter_${String(snaps[i].iter).padStart(5, "0")}.spz`, m = new SplatMesh({ url });
+    snaps[i].mesh = m; world.add(m);
+    return loaded(m, url).then(() => { snaps[i].ready = true; if (i === want) show(i); else if (i !== cur) world.remove(m); });
   };
+  const show = i => {   // a stage still downloading is stood in for by the nearest loaded earlier one
+    want = i;
+    let j = i; while (j > 0 && !snaps[j].ready) j--;
+    if (!snaps[j].ready) j = cur;
+    snaps.forEach((s, k) => { if (s.mesh && s.ready) { if (k === j) world.add(s.mesh); else world.remove(s.mesh); } }); cur = j;
+    edit.removeFromParent(); if (erased) snaps[j].mesh.add(edit);   // the eraser follows the shown stage
+    $("step").value = i;
+    $("slab").textContent = `iter ${snaps[j].iter} · ${snaps[j].heldout_psnr.toFixed(1)} dB` + (j === i ? "" : ` · iter ${snaps[i].iter} loading…`);
+  };
+  say("Loading the splat…");
+  await load(snaps.length - 1);
   show(cur); say("");
-  (async () => { for (let i = 0; i < snaps.length - 1; i++) await load(i); })();
+  (async () => { for (let i = 0; i < snaps.length - 1; i++) await load(i); })().catch(err => say(err && err.message ? err.message : String(err)));
 
   // ---- capture cameras: frustums with their photos
   const camGroup = new THREE.Group(); world.add(camGroup);
@@ -317,11 +340,6 @@ try {
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   camGroup.add(new THREE.LineSegments(lg, lineMat));
 
-  // ---- SplatEdit eraser on the final splat
-  const edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: 0.008 });
-  const ball = new SplatEditSdf({ type: SplatEditSdfType.SPHERE, radius: 0.16 * meta.rad, opacity: 0 });
-  ball.position.set(...meta.focus); edit.add(ball);
-
   // ---- controls
   const press = (id, on) => $(id).setAttribute("aria-pressed", String(on));
   let replay = false, rt = 0;
@@ -329,16 +347,12 @@ try {
   $("step").addEventListener("input", () => { replay = false; $("play").textContent = "Replay training"; show(+$("step").value); });
   $("cams").addEventListener("click", () => { const on = $("cams").getAttribute("aria-pressed") !== "true"; press("cams", on); camGroup.visible = on && !flying; });
   $("orbit").addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; press("orbit", controls.autoRotate); });
-  let erased = false;
-  $("erase").addEventListener("click", () => {
-    erased = !erased; press("erase", erased);
-    const m = snaps[snaps.length - 1].mesh;
-    if (erased) { show(snaps.length - 1); m.add(edit); } else m.remove(edit);
-  });
-  let flying = false, ft = 0; const order = camMats.map((M, k) => k);   // DL3DV frames are already in capture order
-  const flyPose = (t, outP, outQ) => {
-    const n = order.length, f = t % n, i = Math.floor(f), w = f - i;
-    const Ma = camMats[order[i]], Mb = camMats[order[(i + 1) % n]];
+  $("erase").addEventListener("click", () => { erased = !erased; press("erase", erased); show(want); });
+  const order = camMats.map((M, k) => k);   // DL3DV frames are already in capture order
+  const flyPose = (t, outP, outQ) => {   // forward along the capture order, then back: the path is not a loop
+    const n = order.length, period = 2 * (n - 1), f = t % period, s = f <= n - 1 ? f : period - f;
+    const i = Math.min(Math.floor(s), n - 2), w = s - i;
+    const Ma = camMats[order[i]], Mb = camMats[order[i + 1]];
     const pa = new THREE.Vector3(), qa = new THREE.Quaternion(), pb = new THREE.Vector3(), qb = new THREE.Quaternion(), sc = new THREE.Vector3();
     const flip = new THREE.Matrix4().makeRotationX(Math.PI);   // OpenCV camera -> three.js camera
     new THREE.Matrix4().multiplyMatrices(world.matrixWorld, Ma).multiply(flip).decompose(pa, qa, sc);
@@ -348,7 +362,7 @@ try {
   $("fly").addEventListener("click", () => {
     flying = !flying; press("fly", flying); controls.enabled = !flying;
     camGroup.visible = !flying && $("cams").getAttribute("aria-pressed") === "true";   // frustums would cut across the fly-through view
-    camera.fov = flying ? meta.hfov_deg / meta.aspect * 1.05 : 60; camera.updateProjectionMatrix();
+    camera.fov = flying ? flyFov(camera.aspect) : 60; camera.updateProjectionMatrix();
     if (!flying) { controls.target.copy(target); camera.position.set(...meta.start); controls.update(); }
   });
 
@@ -358,7 +372,7 @@ try {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     if (replay) {
       rt += dt; const i = Math.min(snaps.length - 1, Math.floor(rt / 1.1));
-      if (i !== cur && snaps[i].ready) show(i);
+      if (i !== want) show(i);
       if (rt > snaps.length * 1.1 + 1) { replay = false; $("play").textContent = "Replay training"; }
     }
     if (flying) { world.updateMatrixWorld(); ft += dt * 1.6; flyPose(ft, P, Q); camera.position.copy(P); camera.quaternion.copy(Q); }
@@ -366,7 +380,8 @@ try {
     renderer.render(scene, camera);
   });
 } catch (err) {
-  say("The 3D view could not start here (" + (err && err.message ? err.message : "error") + "). It needs WebGL2.");
+  const gl2 = !!document.createElement("canvas").getContext("webgl2");
+  say("The 3D view could not start here: " + (err && err.message ? err.message : "unknown error") + (gl2 ? "." : ". It needs WebGL2, which this browser does not provide."));
 }
 }
 </script>

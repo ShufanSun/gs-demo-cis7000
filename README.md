@@ -17,3 +17,7 @@ Live: https://shufansun.github.io/gs-demo-cis7000/
 
 DL3DV is gated on Hugging Face (request access first); the data under `data/` is our trained splat, not the dataset's photos
 (no photos from the dataset are published here).
+
+The viewers load `.spz` files converted from the scripts' `.splat` and `.ply` output with Spark 2.4.0's
+`transcodeSpz` (SH degree 0, 12 fractional bits). Rendered side by side, each `.spz` matches its source to
+40.8–51.1 dB PSNR, at about half the size of a `.splat` and a fifth of a `.ply`.

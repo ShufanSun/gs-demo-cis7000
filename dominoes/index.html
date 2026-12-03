@@ -54,7 +54,7 @@ pre{overflow-x:auto;background:light-dark(#f3f3f3,#1b1b1b);padding:14px 16px;bor
   <h1>A video, replayed and replayable as Gaussian splats</h1>
   <p class="lede">A 3D Gaussian splat trained on 120 views of one reconstructed scene, rendered in the browser with World Labs' Spark. The skewer and the dominoes are cut out of the splat as separate pieces. <b>Reconstructed motion</b> moves them along our reconstruction of the video, frame by frame. <b>Live physics</b> hands the dominoes to a physics engine so you can push them or throw balls at them. Drag to orbit, scroll to zoom.</p>
 
-  <div class="stage" id="stage"><canvas id="cv" aria-label="Interactive 3D view of the trained Gaussian splat"></canvas><div class="status" id="status">Loading the splat (11.6 MB)…</div></div>
+  <div class="stage" id="stage"><canvas id="cv" aria-label="Interactive 3D view of the trained Gaussian splat"></canvas><div class="status" id="status">Loading the splat (2.5 MB)…</div></div>
   <div class="bar" role="group" aria-label="Mode">
     <button id="mReplay" type="button" aria-pressed="true">Reconstructed motion</button>
     <button id="mPhys" type="button" aria-pressed="false">Live physics</button>
@@ -120,6 +120,8 @@ import RAPIER from "rapier";
 {
 const cv = document.getElementById("cv"), stage = document.getElementById("stage"), status = document.getElementById("status");
 const say = t => { status.textContent = t; status.hidden = !t; };
+const getJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`could not load ${url} (HTTP ${r.status})`); return r.json(); };
+const loaded = (m, url) => m.initialized.catch(e => { throw new Error(`could not load ${url} (${e && e.message ? e.message : e})`); });
 document.getElementById("copy").addEventListener("click", () => {
   navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(() => say("Commands copied"), () => {});
 });
@@ -138,11 +140,11 @@ try {
   const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   new ResizeObserver(resize).observe(stage); resize();
 
-  const meta = await (await fetch("data/bodies.json")).json();
-  const motion = await (await fetch("data/motion.json")).json();
-  const statik = new SplatMesh({ url: "data/static.ply" }); world.add(statik);
-  const pieces = meta.bodies.map(b => { const m = new SplatMesh({ url: `data/domino_${b.name}.ply` }); m.position.fromArray(b.center); world.add(m); return { b, m }; });
-  await statik.initialized; await Promise.all(pieces.map(p => p.m.initialized));
+  const meta = await getJSON("data/bodies.json");
+  const motion = await getJSON("data/motion.json");
+  const statik = new SplatMesh({ url: "data/static.spz" }); world.add(statik);
+  const pieces = meta.bodies.map(b => { const url = `data/domino_${b.name}.spz`, m = new SplatMesh({ url }); m.position.fromArray(b.center); world.add(m); return { b, m, url }; });
+  await loaded(statik, "data/static.spz"); await Promise.all(pieces.map(p => loaded(p.m, p.url)));
   say("Starting physics…");
 
   await RAPIER.init();
@@ -239,7 +241,8 @@ try {
     controls.update(); renderer.render(scene, camera);
   });
 } catch (err) {
-  say("The 3D view could not start in this browser (" + (err && err.message ? err.message : "error") + "). It needs WebGL2.");
+  const gl2 = !!document.createElement("canvas").getContext("webgl2");
+  say("The 3D view could not start here: " + (err && err.message ? err.message : "unknown error") + (gl2 ? "." : ". It needs WebGL2, which this browser does not provide."));
 }
 }
 </script>
