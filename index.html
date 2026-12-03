@@ -57,7 +57,7 @@ th{color:var(--dim);font-weight:500}
   <canvas id="cv" aria-label="3D view of a Gaussian splat with its capture cameras"></canvas>
   <div class="over">
     <h1>World Labs tools, hands-on</h1>
-    <p>A greenhouse from the DL3DV benchmark, rebuilt from just 31 photos as a Gaussian splat and rendered live with Spark. Replay its optimization, show the photos it learned from, fly their path, and edit it in place.</p>
+    <p>A greenhouse from the DL3DV benchmark, rebuilt from just 31 photos as a Gaussian splat and rendered live with Spark. Replay its optimization, show the cameras it learned from, fly their path, and edit it in place.</p>
   </div>
   <div class="status" id="status">Loading Spark…</div>
   <div class="dock">
@@ -177,7 +177,7 @@ worldlabs operations download OPERATION_ID --out scene</pre>
     <h2>Photos, then cameras, then Gaussians</h2>
     <p>The hosted tools hide three steps that you can also run yourself with open tools. The scene is <code>0569e83f…</code> from the <a href="https://huggingface.co/datasets/DL3DV/DL3DV-Benchmark">DL3DV benchmark</a>, the same benchmark <a href="https://github.com/cwchenwang/tttLRM">tttLRM</a> evaluates on, sampled more sparsely: every 10th frame, 31 of its 307 photos.</p>
     <h3>1. Reconstruct the cameras (COLMAP)</h3>
-    <p>Structure-from-motion finds where each photo was taken and a sparse point cloud. We ran COLMAP (pycolmap 3.12.6: SIFT features, exhaustive matching, incremental mapping) on only the 31 photos: all 31 registered, with 4,366 points. Those are the frustums in the viewer and the first stage of the replay.</p>
+    <p>Structure-from-motion finds where each photo was taken and a sparse point cloud. We ran COLMAP (pycolmap 3.12.6: SIFT features, exhaustive matching, incremental mapping) on only the 31 photos: all 31 registered, with 4,366 points. The camera frustums in the viewer are these 31 poses, and the sparse points are the first stage of the replay.</p>
 <pre><button class="cp" type="button">Copy</button>python scripts/sfm_sparse.py DL3DV_SCENE/gaussian_splat run 10    # every 10th photo
 # writes run/sparse/0 (COLMAP model), run/points.npy, run/transforms.json</pre>
     <h3>2. Optimize the Gaussians (gsplat)</h3>
@@ -268,20 +268,14 @@ try {
 
   // ---- capture cameras: frustums with their photos
   const camGroup = new THREE.Group(); world.add(camGroup);
-  const tex = await new THREE.TextureLoader().loadAsync("data/cams_atlas.jpg"); tex.colorSpace = THREE.SRGBColorSpace;
   const A = meta.atlas, d = meta.frustum_depth, hw = d * Math.tan((meta.hfov_deg * Math.PI / 180) / 2), hh = hw / meta.aspect;
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 });
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.8 });   // cameras only, no photos
   const pos = [], camMats = [];
   meta.c2w.forEach((m16, k) => {   // OpenCV cameras: look along +z, image y points down
     const M = new THREE.Matrix4().set(...m16); camMats.push(M);
     const c = [[-hw, -hh, d], [hw, -hh, d], [hw, hh, d], [-hw, hh, d]].map(p => new THREE.Vector3(...p).applyMatrix4(M));
     const o = new THREE.Vector3().setFromMatrixPosition(M);
     for (let i = 0; i < 4; i++) { pos.push(o.x, o.y, o.z, c[i].x, c[i].y, c[i].z, c[i].x, c[i].y, c[i].z, c[(i + 1) % 4].x, c[(i + 1) % 4].y, c[(i + 1) % 4].z); }
-    const g = new THREE.PlaneGeometry(2 * hw, 2 * hh), uv = g.attributes.uv, col = k % A.cols, row = Math.floor(k / A.cols);
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (col + uv.getX(i)) / A.cols, 1 - (row + 1 - uv.getY(i)) / A.rows);
-    const pl = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
-    pl.applyMatrix4(new THREE.Matrix4().multiplyMatrices(M, new THREE.Matrix4().makeTranslation(0, 0, d).multiply(new THREE.Matrix4().makeRotationX(Math.PI))));
-    camGroup.add(pl);
   });
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   camGroup.add(new THREE.LineSegments(lg, lineMat));

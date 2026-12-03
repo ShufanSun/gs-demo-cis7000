@@ -16,4 +16,4 @@ Live: https://shufansun.github.io/gs-demo-cis7000/
 | view | `index.html` | Spark 2.4.0 + three.js 0.186.1 from jsDelivr |
 
 DL3DV is gated on Hugging Face (request access first); the data under `data/` is our trained splat, not the dataset's photos
-except the 31 small thumbnails in `data/cams_atlas.jpg`.
+(no photos from the dataset are published here).
