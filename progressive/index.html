@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding Cameras One at a Time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: a lab tutorial with the calm of a product launch page.
+   IDEA: World Labs' own demo pages: a world first, full screen, text floating on it.
+   PICTURE: the live splat, its capture cameras and its training replay.
+   COLOUR and TYPE: near-black stage, white type, one cool accent; Inter Tight, JetBrains Mono for code (the user asked for this look).
+   LAYOUT: full-bleed viewer with floating controls, then a narrow reading column of steps with code. */
+:root{color-scheme:dark;--bg:#09090b;--panel:#141417cc;--ink:#f4f4f5;--dim:#a1a1aa;--line:#27272a;--acc:#7dd3fc;--code:#111114}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Inter Tight",system-ui,-apple-system,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+.hero{position:relative;height:min(92vh,900px);min-height:520px;background:#000}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.over{position:absolute;left:max(24px,4vw);top:max(24px,4vh);max-width:520px;pointer-events:none}
+.over h1{font-weight:600;font-size:clamp(32px,4.4vw,52px);line-height:1.05;margin:0 0 12px;letter-spacing:-.01em;text-wrap:balance}
+.over p{color:#d4d4d8;margin:0;font-size:17px;max-width:44ch;text-shadow:0 1px 12px #000}
+.dock{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;width:min(920px,calc(100% - 32px));background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #ffffff1a;border-radius:16px;padding:12px 14px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 14px "Inter Tight",sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #ffffff26;background:#ffffff0d;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.tl input{width:100%;accent-color:var(--acc);min-height:32px}
+.tl .lab{font:13px "JetBrains Mono",monospace;color:var(--dim);white-space:nowrap}
+.status{position:absolute;right:20px;top:20px;font:13px "JetBrains Mono",monospace;color:#e4e4e7;background:#000a;padding:6px 10px;border-radius:8px}
+.wrap{max-width:860px;margin:0 auto;padding:64px max(16px,4vw) 96px}
+.toc{display:flex;flex-wrap:wrap;gap:8px 18px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:40px;font-size:15px}
+.toc a{color:var(--dim);text-decoration:none}.toc a:hover{color:var(--ink)}
+h2{font-weight:600;font-size:clamp(26px,3vw,34px);line-height:1.1;margin:64px 0 10px;letter-spacing:-.01em}
+h3{font-weight:600;font-size:19px;margin:30px 0 6px}
+p{margin:0 0 12px;color:#d4d4d8}
+.kicker{color:var(--acc);font-weight:500;font-size:15px}
+pre{position:relative;background:var(--code);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;color:#e4e4e7;margin:10px 0 18px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em;color:#e4e4e7;overflow-wrap:anywhere}
+.cp{position:absolute;top:8px;right:8px;font:12px "Inter Tight",sans-serif;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #ffffff26;background:#1f1f23;color:var(--ink);cursor:pointer}
+.note{border-left:2px solid var(--acc);padding:2px 0 2px 14px;color:var(--dim);font-size:15px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 18px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:500}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.curve{height:150px;border:1px solid var(--line);border-radius:12px;margin:8px 0 6px;position:relative}
+.curve svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:640px){.over{max-width:none;right:16px}.over p{font-size:15px}.dock{bottom:12px}.hero{height:86vh}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--dim);margin:4px 0}.sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.timer{font:600 15px "JetBrains Mono",monospace;color:var(--ink)}
+</style>
+</head>
+<body>
+<section class="hero" aria-label="Interactive splat viewer">
+  <canvas id="cv" aria-label="3D view of the splat growing as capture cameras are added"></canvas>
+  <div class="over">
+    <h1>Adding cameras one at a time</h1>
+    <p>The same greenhouse, but the optimizer starts with 2 photos and gets one more every 240 iterations until all 31 are in. Cameras light up as they join; the clock is the GPU time spent so far.</p>
+  </div>
+  <div class="status" id="status">Loading Spark…</div>
+  <div class="dock">
+    <div class="tl">
+      <button class="chip" id="play" type="button">Replay</button>
+      <input id="k" type="range" min="2" max="31" value="31" step="1" aria-label="Number of photos used">
+      <span class="lab"><span class="timer" id="klab">31 photos</span> · <span id="tlab">39.7 s</span> · <span id="plab">18.8 dB</span></span>
+    </div>
+    <div class="row">
+      <button class="chip" id="cams" type="button" aria-pressed="true">Capture cameras</button>
+      <button class="chip" id="orbit" type="button" aria-pressed="false">Auto-orbit</button>
+      <a class="chip" href="../" style="display:inline-flex;align-items:center;text-decoration:none">All photos at once →</a>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <section>
+    <p class="kicker">Progressive reconstruction</p>
+    <h2>What each new photo buys, and what it costs</h2>
+    <p>Same 31 COLMAP-posed photos and same gsplat settings as the <a href="../#pipeline">main demo</a>, but the photos join the optimization in capture order: 2 at the start, then one more every 240 iterations (7,200 iterations in all). Each stage samples only the photos already in, favouring the newest one. Times are GPU time on one RTX 4090, measured per stage with the evaluations left out.</p>
+    <div class="legend"><span><span class="sw" style="background:#7dd3fc"></span>held-out PSNR (28 frames never trained on)</span></div>
+    <div class="curve" id="cpsnr" role="img" aria-label="Held-out PSNR against number of photos"></div>
+    <div class="legend"><span><span class="sw" style="background:#fde047"></span>cumulative training time</span></div>
+    <div class="curve" id="ctime" role="img" aria-label="Cumulative training seconds against number of photos"></div>
+    <table>
+      <thead><tr><th>Photos</th><th>Iterations</th><th>This stage</th><th>Total so far</th><th>Gaussians</th><th>Held-out PSNR</th><th>PSNR on its photos</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note" id="cmp"></p>
+    <p>Early photos are cheap (under a second per stage at a few thousand Gaussians); stages get slower as densification grows the splat past a million Gaussians. Held-out quality climbs with every photo because each one covers more of the greenhouse, but ends below the all-at-once run: the first photos are over-fitted before the rest arrive.</p>
+<pre><button class="cp" type="button">Copy</button>PER_VIEW=240 ./run_train_prog.sh      # scripts/train_progressive.py
+# writes snaps/views_XX.splat and train_summary.json (per-stage seconds, Gaussians, PSNR)</pre>
+  </section>
+</main>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+  "@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.js"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+{
+const $ = id => document.getElementById(id), status = $("status");
+const say = t => { status.textContent = t; status.hidden = !t; };
+for (const b of document.querySelectorAll(".cp")) b.addEventListener("click", () => {
+  const txt = b.parentElement.textContent.replace(/^Copy/, "");
+  navigator.clipboard.writeText(txt).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200); }, () => {});
+});
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+try {
+  const meta = await (await fetch("../data/cams.json")).json();
+  const R = await (await fetch("data/prog.json")).json(), S = R.snaps, ST = R.stages;
+  // ---- charts: one measure each, x = photos used
+  const chart = (el, pts, ymin, ymax, ticks, col, fmt) => {
+    const W = el.clientWidth, H = el.clientHeight, L = 44, Rr = 14, T = 12, B = 24;
+    const X = k => L + (W - L - Rr) * (k - 2) / 29, Y = v => T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin));
+    let s = `<svg viewBox="0 0 ${W} ${H}">`;
+    for (const v of ticks) s += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#27272a"/><text x="${L - 6}" y="${Y(v) + 4}" fill="#a1a1aa" font-size="11" text-anchor="end">${fmt(v)}</text>`;
+    for (const k of [2, 7, 13, 19, 25, 31]) s += `<text x="${X(k)}" y="${H - 6}" fill="#a1a1aa" font-size="11" text-anchor="middle">${k}${k === 31 ? " photos" : ""}</text>`;
+    s += `<polyline fill="none" stroke="${col}" stroke-width="2" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+    for (const p of pts) if (p[2]) s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${col}" stroke="#09090b" stroke-width="2"><title>${p[0]} photos: ${fmt(p[1])}</title></circle>`;
+    el.innerHTML = s + "</svg>";
+  };
+  const draw = () => {
+    chart($("cpsnr"), S.map(p => [p.views, p.heldout_psnr, 1]), 12, 20, [12, 14, 16, 18, 20], "#7dd3fc", v => v.toFixed(1) + " dB");
+    chart($("ctime"), ST.map(p => [p.views, p.train_seconds, S.some(q => q.views === p.views)]), 0, 40, [0, 10, 20, 30, 40], "#fde047", v => v.toFixed(v < 10 && v % 1 ? 1 : 0) + " s");
+  };
+  const ro = new ResizeObserver(draw); ro.observe($("cpsnr")); ro.observe($("ctime"));
+  $("rows").innerHTML = S.map(p => `<tr><td class="num">${p.views}</td><td class="num">${p.iter.toLocaleString()}</td><td class="num">${p.stage_seconds.toFixed(2)} s</td><td class="num">${p.train_seconds.toFixed(1)} s</td><td class="num">${p.gaussians.toLocaleString()}</td><td class="num">${p.heldout_psnr.toFixed(1)} dB</td><td class="num">${p.seen_psnr.toFixed(1)} dB</td></tr>`).join("");
+  const A = R.all_at_once;
+  $("cmp").textContent = `All 31 photos from the start (main demo): ${A.iters.toLocaleString()} iterations, ${A.seconds.toFixed(1)} s, ${A.heldout_psnr.toFixed(1)} dB held-out. One at a time: ${ST.at(-1).iter.toLocaleString()} iterations, ${R.train_seconds.toFixed(1)} s, ${S.at(-1).heldout_psnr.toFixed(1)} dB.`;
+
+  // ---- scene (same framing as the main demo)
+  const cv = $("cv"), hero = cv.parentElement;
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.01, 50);
+  scene.add(new SparkRenderer({ renderer }));
+  const world = new THREE.Group(); world.matrixAutoUpdate = false; world.matrix.set(...meta.world); scene.add(world);
+  camera.position.set(...meta.start);
+  const controls = new OrbitControls(camera, cv); controls.target.set(0, 0, 0); controls.enableDamping = true; controls.autoRotateSpeed = 0.6; controls.update();
+  new ResizeObserver(() => { const w = hero.clientWidth, h = hero.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }).observe(hero);
+
+  // ---- one frustum per camera, so they can join one by one
+  const camGroup = new THREE.Group(); world.add(camGroup);
+  const d = meta.frustum_depth, hw = d * Math.tan((meta.hfov_deg * Math.PI / 180) / 2), hh = hw / meta.aspect;
+  const oldMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.75 });
+  const newMat = new THREE.LineBasicMaterial({ color: 0xfde047 });
+  const fr = meta.c2w.map(m16 => {
+    const M = new THREE.Matrix4().set(...m16), o = new THREE.Vector3().setFromMatrixPosition(M), pos = [];
+    const c = [[-hw, -hh, d], [hw, -hh, d], [hw, hh, d], [-hw, hh, d]].map(p => new THREE.Vector3(...p).applyMatrix4(M));
+    for (let i = 0; i < 4; i++) pos.push(o.x, o.y, o.z, c[i].x, c[i].y, c[i].z, c[i].x, c[i].y, c[i].z, c[(i + 1) % 4].x, c[(i + 1) % 4].y, c[(i + 1) % 4].z);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    const l = new THREE.LineSegments(g, oldMat); camGroup.add(l); return l;
+  });
+
+  // ---- snapshots: Spark draws every attached SplatMesh, so only the shown one stays attached
+  const snaps = S.map(p => ({ ...p, mesh: null, ready: false }));
+  let cur = -1;
+  const load = i => { const m = new SplatMesh({ url: `data/snaps/${snaps[i].snap}` }); snaps[i].mesh = m; world.add(m); return m.initialized.then(() => { snaps[i].ready = true; if (i !== cur) world.remove(m); }); };
+  const showSnap = i => { if (i === cur || !snaps[i].ready) return; snaps.forEach((s, j) => { if (s.ready) { if (j === i) world.add(s.mesh); else world.remove(s.mesh); } }); cur = i; };
+  say("Loading the splat…");
+  cur = snaps.length - 1; await load(snaps.length - 1); say("");
+  (async () => { for (let i = 0; i < snaps.length - 1; i++) await load(i); })();
+
+  const setK = (k, tsec) => {   // k photos in; tsec = training clock (defaults to the end of stage k)
+    const st = ST[k - 2];
+    fr.forEach((l, j) => { l.visible = j < k; l.material = j === k - 1 ? newMat : oldMat; });
+    let si = 0; S.forEach((p, j) => { if (p.views <= k) si = j; });
+    let j = si; while (j > 0 && !snaps[j].ready) j--; showSnap(j);
+    $("k").value = k; $("klab").textContent = `${k} photos`;
+    $("tlab").textContent = `${(tsec ?? st.train_seconds).toFixed(1)} s`;
+    $("plab").textContent = `${S[si].heldout_psnr.toFixed(1)} dB at ${S[si].views}`;
+  };
+  setK(31);
+
+  const press = (id, on) => $(id).setAttribute("aria-pressed", String(on));
+  let replay = false, clock = 0;
+  const RATE = 2;    // replay runs at 2x the real training time (about 20 s)
+  const stop = () => { replay = false; $("play").textContent = "Replay"; };
+  $("play").addEventListener("click", () => { if (replay) return stop(); replay = true; clock = 0; $("play").textContent = "Stop"; setK(2, 0); });
+  $("k").addEventListener("input", () => { stop(); setK(+$("k").value); });
+  $("cams").addEventListener("click", () => { camGroup.visible = !camGroup.visible; press("cams", camGroup.visible); });
+  $("orbit").addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; press("orbit", controls.autoRotate); });
+
+  let last = performance.now();
+  renderer.setAnimationLoop(now => {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    if (replay) {
+      clock += dt * RATE;
+      const st = ST.find(s => s.train_seconds >= clock) || ST.at(-1);
+      setK(st.views, Math.min(clock, R.train_seconds));
+      if (clock > R.train_seconds + 2) stop();
+    }
+    controls.update(); renderer.render(scene, camera);
+  });
+} catch (err) {
+  say("The 3D view could not start here (" + (err && err.message ? err.message : "error") + "). It needs WebGL2.");
+}
+}
+</script>
+</body>
+</html>
