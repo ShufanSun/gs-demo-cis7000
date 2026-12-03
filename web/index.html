@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splat Physics Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a lab handout, plain and exact.
+   IDEA: a timetable for one scene's trip from photos to a playable world.
+   PICTURE: the trained splat itself, live, with dominoes you can knock over.
+   COLOUR and TYPE: Swiss timetable: white, black, signal red, one grey; Archivo.
+   LAYOUT: title, the live viewer full width, then the pipeline as a ruled table. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f1f1f1);--grey:light-dark(#6b6b6b,#a3a3a3);
+  --rule:light-dark(#111111,#f1f1f1);--line:light-dark(#dcdcdc,#2c2c2c);--red:#e4002b;--stage:#17191b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,4.6vw,52px)/1.05 Archivo,"Helvetica Neue",Arial,sans-serif;font-stretch:112%;margin:0 0 12px;text-wrap:balance;border-top:6px solid var(--rule);padding-top:16px}
+h2{font:800 24px/1.1 Archivo,Arial,sans-serif;font-stretch:112%;margin:0 0 14px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:17px;color:var(--grey)}
+.stage{position:relative;height:clamp(360px,62vh,640px);background:var(--stage);border-radius:4px;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+.status{position:absolute;left:14px;top:12px;color:#e9e9e9;font-size:13px;background:#000a;padding:6px 10px;border-radius:3px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button{font:600 15px Archivo,Arial,sans-serif;min-height:44px;padding:0 18px;border-radius:3px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#scrub{flex:1 1 220px;accent-color:#e4002b;min-height:44px}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hint{color:var(--grey);font-size:14px}
+table{border-collapse:collapse;width:100%;margin-top:6px}
+th,td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--grey);font-weight:600;border-bottom:2px solid var(--rule)}
+td.n{font:800 34px/1 Archivo,Arial,sans-serif;font-stretch:112%;color:var(--red);width:1.6em}
+td .t{font-weight:600}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig img{width:100%;height:auto;display:block;border-radius:3px}
+.cap{font-size:14px;color:var(--grey);margin-top:6px}
+pre{overflow-x:auto;background:light-dark(#f3f3f3,#1b1b1b);padding:14px 16px;border-radius:3px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0 0 8px}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.copy{min-height:36px;font-size:13px;padding:0 12px;border-width:1px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}td.n{font-size:26px}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>A video, replayed and replayable as Gaussian splats</h1>
+  <p class="lede">A 3D Gaussian splat trained on 120 views of one reconstructed scene, rendered in the browser with World Labs' Spark. The skewer and the dominoes are cut out of the splat as separate pieces. <b>Reconstructed motion</b> moves them along our reconstruction of the video, frame by frame. <b>Live physics</b> hands the dominoes to a physics engine so you can push them or throw balls at them. Drag to orbit, scroll to zoom.</p>
+
+  <div class="stage" id="stage"><canvas id="cv" aria-label="Interactive 3D view of the trained Gaussian splat"></canvas><div class="status" id="status">Loading the splat (11.6 MB)…</div></div>
+  <div class="bar" role="group" aria-label="Mode">
+    <button id="mReplay" type="button" aria-pressed="true">Reconstructed motion</button>
+    <button id="mPhys" type="button" aria-pressed="false">Live physics</button>
+  </div>
+  <div class="bar" id="replayBar">
+    <button class="go" id="play" type="button">Pause</button>
+    <input id="scrub" type="range" min="0" max="239" value="0" aria-label="Frame">
+    <span class="num hint" id="flab">frame 0 / 239</span>
+    <span class="hint">The turntable swings the skewer into the purple domino at frame 87, and the row falls toward the yellow one, as reconstructed from the video.</span>
+  </div>
+  <div class="bar" id="physBar" hidden>
+    <button class="go" id="push" type="button">Push the first domino</button>
+    <button id="ball" type="button">Throw a ball</button>
+    <button id="reset" type="button">Reset</button>
+    <span class="hint">Click the scene to throw a ball toward that point; drag to orbit.</span>
+  </div>
+</div>
+
+<div class="band">
+  <h2>From views to a playable splat</h2>
+  <table class="stack">
+    <thead><tr><th></th><th>Step</th><th>Tool</th><th>What happened</th><th>Time</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1</td><td class="t">Capture</td><td>Blender (Cycles)</td><td>120 posed views, 800×450, of a reconstructed domino scene from our project. Exact camera poses stand in for a phone capture plus COLMAP.</td><td class="num">2 min</td></tr>
+      <tr><td class="n">2</td><td class="t">Train</td><td>gsplat 1.5.3 (Splatfacto's rasteriser)</td><td>7,000 iterations from points on the scene surfaces: 186,386 Gaussians kept, 47.2 dB PSNR on 15 views held out of training.</td><td class="num">23 s on an RTX 4090 (+90 s one-time CUDA build)</td></tr>
+      <tr><td class="n">3</td><td class="t">Cut for physics</td><td>numpy</td><td>The skewer's and each domino's Gaussians selected by their boxes from the reconstruction (2,300–3,100 each; 167,698 stay static). Their per-frame poses over 240 frames come from our reconstruction of the video.</td><td class="num">1 s</td></tr>
+      <tr><td class="n">4</td><td class="t">Deploy</td><td>Spark 2.4.0 + three.js, Rapier 0.17.3</td><td>Spark draws the splat pieces as three.js objects. Reconstructed motion poses them frame by frame; live physics hands the dominoes to Rapier (WebAssembly) and moves each piece with its box.</td><td class="num">loads in the page</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="band two">
+  <div class="fig"><img src="data/heldout.jpg" alt="Two held-out views: the rendered ground truth on the left, the trained splat on the right" width="1200" height="675">
+    <p class="cap">Two views the splat never trained on. Left: the capture. Right: the splat.</p></div>
+  <div>
+    <h2>Run it yourself</h2>
+    <p>The scripts are in <code>outputs/gs_demo/</code>. With your own photos, run COLMAP (or <code>ns-process-data</code>) first and train on its output instead of step 1.</p>
+    <pre id="cmd"># 1 capture: render posed views (Blender)
+blender -b -P capture_views.py -- WORLD SOLUTION capture 120
+# 2 train: gsplat on the GPU, writes splat/scene.ply
+./run_train.sh 7000
+# 3 cut the dominoes out for physics
+python split_splat.py splat/scene.ply WORLD web/data
+# 4 serve web/ and open index.html
+python -m http.server -d web 8000</pre>
+    <button class="copy" id="copy" type="button">Copy commands</button>
+    <p class="cap">The same scene.ply opens in SuperSplat for cleanup, in Blender 5.3, or in three.js r186's own splat renderer.</p>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+  "@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.js",
+  "rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import RAPIER from "rapier";
+{
+const cv = document.getElementById("cv"), stage = document.getElementById("stage"), status = document.getElementById("status");
+const say = t => { status.textContent = t; status.hidden = !t; };
+document.getElementById("copy").addEventListener("click", () => {
+  navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(() => say("Commands copied"), () => {});
+});
+try {
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x17191b);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.005, 20);
+  scene.add(new SparkRenderer({ renderer }));
+  // the scene is z-up in metres; three.js is y-up
+  const world = new THREE.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);
+  const target = new THREE.Vector3(0.0, 0.03, 0.45), toY = v => new THREE.Vector3(v[0], v[2], -v[1]);
+  camera.position.copy(toY([0.03, 0.08, 0.27]));
+  const controls = new OrbitControls(camera, cv); controls.target.copy(toY([0.0, 0.47, 0.03])); controls.enableDamping = true; controls.update();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2.2));
+  const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  new ResizeObserver(resize).observe(stage); resize();
+
+  const meta = await (await fetch("data/bodies.json")).json();
+  const motion = await (await fetch("data/motion.json")).json();
+  const statik = new SplatMesh({ url: "data/static.ply" }); world.add(statik);
+  const pieces = meta.bodies.map(b => { const m = new SplatMesh({ url: `data/domino_${b.name}.ply` }); m.position.fromArray(b.center); world.add(m); return { b, m }; });
+  await statik.initialized; await Promise.all(pieces.map(p => p.m.initialized));
+  say("Starting physics…");
+
+  await RAPIER.init();
+  const phys = new RAPIER.World({ x: 0, y: 0, z: -9.81 });
+  const q = a => ({ x: a[0], y: a[1], z: a[2], w: a[3] });
+  const st = meta.static;
+  for (const k of ["table", "wall"]) {
+    const s = st[k];
+    phys.createCollider(RAPIER.ColliderDesc.cuboid(...s.half).setTranslation(...s.center).setRotation(q(s.quat)).setFriction(0.6));
+  }
+  const tt = st.turntable, s2 = Math.SQRT1_2;   // Rapier cylinders run along y; turn to z
+  phys.createCollider(RAPIER.ColliderDesc.cylinder(tt.halfHeight, tt.radius).setTranslation(...tt.center).setRotation({ x: s2, y: 0, z: 0, w: s2 }));
+  for (const p of pieces) {
+    const b = p.b;
+    p.q0 = new THREE.Quaternion(...b.quat).invert();
+    if (!b.dynamic) continue;
+    p.body = phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...b.center).setRotation(q(b.quat)).setCanSleep(true));
+    phys.createCollider(RAPIER.ColliderDesc.cuboid(...b.half).setDensity(650).setFriction(0.45).setRestitution(0.05), p.body);
+  }
+  const balls = [];
+  const ballGeo = new THREE.SphereGeometry(0.011, 24, 16), ballMat = new THREE.MeshStandardMaterial({ color: 0xe4002b, roughness: 0.35 });
+  function throwBall(ndc) {
+    const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
+    const o = world.worldToLocal(ray.ray.origin.clone()), d = world.worldToLocal(ray.ray.origin.clone().add(ray.ray.direction)).sub(o).normalize();
+    const start = o.clone().addScaledVector(d, 0.05);
+    const body = phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x, start.y, start.z).setLinvel(d.x * 2.4, d.y * 2.4, d.z * 2.4).setCcdEnabled(true));
+    phys.createCollider(RAPIER.ColliderDesc.ball(0.011).setDensity(7800).setRestitution(0.3), body);
+    const mesh = new THREE.Mesh(ballGeo, ballMat); world.add(mesh); balls.push({ body, mesh });
+    if (balls.length > 25) { const old = balls.shift(); phys.removeRigidBody(old.body); world.remove(old.mesh); }
+  }
+  function reset() {
+    for (const p of pieces) {
+      if (!p.body) { p.m.position.fromArray(p.b.center); p.m.quaternion.identity(); continue; }
+      p.body.setTranslation({ x: p.b.center[0], y: p.b.center[1], z: p.b.center[2] }, true);
+      p.body.setRotation(q(p.b.quat), true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
+    for (const bl of balls) { phys.removeRigidBody(bl.body); world.remove(bl.mesh); }
+    balls.length = 0;
+  }
+  const first = pieces.filter(p => p.body).reduce((a, p) => (p.b.center[0] < a.b.center[0] ? p : a));
+  document.getElementById("push").addEventListener("click", () => {
+    const c = first.body.translation();
+    first.body.applyImpulseAtPoint({ x: 0.0028, y: 0, z: 0 }, { x: c.x, y: c.y, z: c.z + 0.035 }, true);
+  });
+  document.getElementById("reset").addEventListener("click", reset);
+  document.getElementById("ball").addEventListener("click", () => throwBall(new THREE.Vector2(0, -0.1)));
+  let down = null;
+  cv.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  cv.addEventListener("pointerup", e => {
+    if (mode !== "phys") return;
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;   // a drag orbits, a click throws
+    const r = cv.getBoundingClientRect();
+    throwBall(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1));
+  });
+  // ---- modes: replay the reconstructed motion, or live physics
+  let mode = "replay", playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, tf = 0;
+  const scrub = document.getElementById("scrub"), flab = document.getElementById("flab"), playB = document.getElementById("play");
+  const setFrame = f => {
+    tf = f; const k = Math.min(motion.frames - 1, Math.floor(f));
+    for (const p of pieces) { const s = motion.pieces[p.b.name][k]; p.m.position.set(s[0], s[1], s[2]); p.m.quaternion.set(s[3], s[4], s[5], s[6]); }
+    scrub.value = k; flab.textContent = "frame " + k + " / " + (motion.frames - 1);
+  };
+  playB.textContent = playing ? "Pause" : "Play";
+  playB.addEventListener("click", () => { playing = !playing; playB.textContent = playing ? "Pause" : "Play"; });
+  scrub.addEventListener("input", () => { playing = false; playB.textContent = "Play"; setFrame(+scrub.value); });
+  const setMode = m => {
+    mode = m;
+    document.getElementById("mReplay").setAttribute("aria-pressed", String(m === "replay"));
+    document.getElementById("mPhys").setAttribute("aria-pressed", String(m === "phys"));
+    document.getElementById("replayBar").hidden = m !== "replay"; document.getElementById("physBar").hidden = m !== "phys";
+    if (m === "replay") { for (const bl of balls) { phys.removeRigidBody(bl.body); world.remove(bl.mesh); } balls.length = 0; setFrame(tf); }
+    else reset();
+  };
+  document.getElementById("mReplay").addEventListener("click", () => setMode("replay"));
+  document.getElementById("mPhys").addEventListener("click", () => setMode("phys"));
+  setFrame(0);
+  say("");
+  const tmpQ = new THREE.Quaternion(); let last = performance.now(), acc = 0;
+  renderer.setAnimationLoop(now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (mode === "replay") {
+      if (playing) setFrame((tf + dt * motion.fps) % motion.frames);
+      controls.update(); renderer.render(scene, camera); return;
+    }
+    acc += dt;
+    while (acc >= 1 / 240) { phys.timestep = 1 / 240; phys.step(); acc -= 1 / 240; }
+    for (const p of pieces) {
+      if (!p.body) continue;
+      const t = p.body.translation(), r = p.body.rotation();
+      p.m.position.set(t.x, t.y, t.z);
+      p.m.quaternion.copy(tmpQ.set(r.x, r.y, r.z, r.w).multiply(p.q0));
+    }
+    for (const bl of balls) { const t = bl.body.translation(); bl.mesh.position.set(t.x, t.y, t.z); }
+    controls.update(); renderer.render(scene, camera);
+  });
+} catch (err) {
+  say("The 3D view could not start in this browser (" + (err && err.message ? err.message : "error") + "). It needs WebGL2.");
+}
+}
+</script>
+</body>
+</html>
