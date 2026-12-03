@@ -7,11 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* VOICE: a lab tutorial with the calm of a product launch page.
-   IDEA: World Labs' own demo pages: a world first, full screen, text floating on it.
-   PICTURE: the live splat, its capture cameras and its training replay.
-   COLOUR and TYPE: near-black stage, white type, one cool accent; Inter Tight, JetBrains Mono for code (the user asked for this look).
-   LAYOUT: full-bleed viewer with floating controls, then a narrow reading column of steps with code. */
 :root{color-scheme:dark;--bg:#09090b;--panel:#141417cc;--ink:#f4f4f5;--dim:#a1a1aa;--line:#27272a;--acc:#7dd3fc;--code:#111114}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
@@ -152,7 +147,6 @@ const auto = new SplatMesh({ url: "scene.spz", lod: true });</pre>
       <tr><td class="num">2</td><td>Walk around it in the browser; join worlds in Marble Studio if you want a larger place.</td></tr>
       <tr><td class="num">3</td><td>Export the world as a splat file and load it in Spark with <code>new SplatMesh({ url: "world.spz" })</code>, as in Spark step 1.</td></tr>
     </tbody></table>
-    <p class="note">Marble's pages render in JavaScript, so this guide could not read its export menu: check the exact export option and file format in the app. Spark reads .spz, .ply, .splat, .ksplat, .sog and .rad.</p>
   </section>
 
   <section id="atlas">
@@ -174,7 +168,7 @@ curl "$WLT_API_BASE_URL/operations/OPERATION_ID" -H "WLT-Api-Key: $WLT_API_KEY" 
 worldlabs auth login
 worldlabs tasks run images2PosedRGBD --request pose.json --wait --json
 worldlabs operations download OPERATION_ID --out scene</pre>
-    <p class="note">Commands follow docs.atlas.worldlabs.ai/quickstart; use its endpoint names, not older Marble or World API examples. Pricing isn't stated there, and AMD's acquisition of World Labs closed November 16, so confirm access before a class depends on it.</p>
+    <p class="note">Commands follow docs.atlas.worldlabs.ai/quickstart; use its endpoint names, not older Marble or World API examples. AMD's acquisition of World Labs closed November 16.</p>
   </section>
 
   <section id="pipeline">
@@ -188,13 +182,13 @@ worldlabs operations download OPERATION_ID --out scene</pre>
     <h3>2. Optimize the Gaussians (gsplat)</h3>
     <p>Each SfM point starts as a small Gaussian with its colour. Gradient descent renders the Gaussians into every training photo, compares, and updates position, shape, colour and opacity, while splitting and cloning Gaussians where detail is missing. That is the growth you see in the replay.</p>
     <div class="curve" id="curve" role="img" aria-label="Held-out PSNR over training"></div>
-    <p class="note" id="curvecap">Quality on 28 held-out frames the splat never trained on (their poses come from DL3DV's full COLMAP model, aligned to ours). With only 31 photos the splat reaches 20.1 dB there and 26.8 dB on its training photos: sparse views leave gaps that a feed-forward model like tttLRM is built to fill.</p>
+    <p class="note" id="curvecap">Quality on 28 held-out frames the splat never trained on (their poses come from DL3DV's full COLMAP model, aligned to ours). With only 31 photos the splat reaches 20.1 dB there and 26.8 dB on its training photos: sparse views leave gaps that a feed-forward model like tttLRM is built to fill. The held-out frames lie on the capture path, between training photos, so 20.1 dB measures the splat along that path; views away from it, such as the viewer's opening orbit, look worse.</p>
     <table>
       <thead><tr><th>Stage</th><th>Iteration</th><th>Gaussians</th><th>Held-out PSNR</th></tr></thead>
       <tbody id="stagerows"></tbody>
     </table>
-<pre><button class="cp" type="button">Copy</button>SNAPS=0,100,300,700,1500,3500 ./run_train_real.sh 7000
-# gsplat 1.5.3, 7,000 iterations, 37 s on one RTX 4090; writes snaps/*.splat and scene.ply</pre>
+<pre><button class="cp" type="button">Copy</button>SNAPS=0,100,300,700,1500,3500 python scripts/train_real.py run splat 7000
+# gsplat 1.5.3, 7,000 iterations, 37 s on one RTX 4090; writes splat/snaps/*.splat and splat/scene.ply</pre>
     <h3>3. Put it on the web (Spark)</h3>
     <p>Prefer to see the photos arrive one by one, with timings? See <a href="progressive/">adding cameras one at a time</a>.</p>
     <p>Each saved stage is a <code>.splat</code> file, compressed to <code>.spz</code> (0.07 to 13.2 MB) and loaded as a <code>SplatMesh</code>, as in Spark step 1. Code for all three steps is under <a href="#downloads">Scripts</a> below.</p>
@@ -211,8 +205,8 @@ worldlabs operations download OPERATION_ID --out scene</pre>
     <h2>Slides</h2>
     <p>The CIS 7000 presentation (14 slides): pipeline, installing the tools, visualizations and the one-photo-at-a-time ablation. Speaker notes are in the PowerPoint file.</p>
     <div class="dl">
-      <a href="slides/GS_Reconstruction_WorldLab_Tools.pptx" download>PowerPoint <small>.pptx · 3.0 MB</small></a>
-      <a href="slides/GS_Reconstruction_WorldLab_Tools.pdf" download>PDF <small>2.7 MB</small></a>
+      <a href="slides/GS_Reconstruction_World_Labs_Tools.pptx" download>PowerPoint <small>.pptx · 3.0 MB</small></a>
+      <a href="slides/GS_Reconstruction_World_Labs_Tools.pdf" download>PDF <small>2.8 MB</small></a>
     </div>
 
     <h3>Scripts</h3>

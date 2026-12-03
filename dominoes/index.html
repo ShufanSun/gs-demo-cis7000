@@ -7,11 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;500;600&display=swap">
 <style>
-/* VOICE: a lab handout, plain and exact.
-   IDEA: a timetable for one scene's trip from photos to a playable world.
-   PICTURE: the trained splat itself, live, with dominoes you can knock over.
-   COLOUR and TYPE: Swiss timetable: white, black, signal red, one grey; Archivo.
-   LAYOUT: title, the live viewer full width, then the pipeline as a ruled table. */
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f1f1f1);--grey:light-dark(#6b6b6b,#a3a3a3);
   --rule:light-dark(#111111,#f1f1f1);--line:light-dark(#dcdcdc,#2c2c2c);--red:#e4002b;--stage:#17191b}
@@ -47,10 +42,12 @@ pre{overflow-x:auto;background:light-dark(#f3f3f3,#1b1b1b);padding:14px 16px;bor
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}td.n{font-size:26px}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.back{margin:0 0 14px;font-size:15px}.back a{color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="band">
+  <p class="back"><a href="../">← World Labs tools, hands-on</a></p>
   <h1>A video, replayed and replayable as Gaussian splats</h1>
   <p class="lede">A 3D Gaussian splat trained on 120 views of one reconstructed scene, rendered in the browser with World Labs' Spark. The skewer and the dominoes are cut out of the splat as separate pieces. <b>Reconstructed motion</b> moves them along our reconstruction of the video, frame by frame. <b>Live physics</b> hands the dominoes to a physics engine so you can push them or throw balls at them. Drag to orbit, scroll to zoom.</p>
 
@@ -86,23 +83,9 @@ pre{overflow-x:auto;background:light-dark(#f3f3f3,#1b1b1b);padding:14px 16px;bor
   </table>
 </div>
 
-<div class="band two">
-  <div class="fig"><img src="data/heldout.jpg" alt="Two held-out views: the rendered ground truth on the left, the trained splat on the right" width="1200" height="675">
+<div class="band">
+  <div class="fig" style="max-width:760px"><img src="data/heldout.jpg" alt="Two held-out views: the rendered ground truth on the left, the trained splat on the right" width="1200" height="675">
     <p class="cap">Two views the splat never trained on. Left: the capture. Right: the splat.</p></div>
-  <div>
-    <h2>Run it yourself</h2>
-    <p>The scripts are in <code>outputs/gs_demo/</code>. With your own photos, run COLMAP (or <code>ns-process-data</code>) first and train on its output instead of step 1.</p>
-    <pre id="cmd"># 1 capture: render posed views (Blender)
-blender -b -P capture_views.py -- WORLD SOLUTION capture 120
-# 2 train: gsplat on the GPU, writes splat/scene.ply
-./run_train.sh 7000
-# 3 cut the dominoes out for physics
-python split_splat.py splat/scene.ply WORLD web/data
-# 4 serve web/ and open index.html
-python -m http.server -d web 8000</pre>
-    <button class="copy" id="copy" type="button">Copy commands</button>
-    <p class="cap">The same scene.ply opens in SuperSplat for cleanup, in Blender 5.3, or in three.js r186's own splat renderer.</p>
-  </div>
 </div>
 
 <script type="importmap">
@@ -122,9 +105,6 @@ const cv = document.getElementById("cv"), stage = document.getElementById("stage
 const say = t => { status.textContent = t; status.hidden = !t; };
 const getJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`could not load ${url} (HTTP ${r.status})`); return r.json(); };
 const loaded = (m, url) => m.initialized.catch(e => { throw new Error(`could not load ${url} (${e && e.message ? e.message : e})`); });
-document.getElementById("copy").addEventListener("click", () => {
-  navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(() => say("Commands copied"), () => {});
-});
 try {
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));

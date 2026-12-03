@@ -7,11 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* VOICE: a lab tutorial with the calm of a product launch page.
-   IDEA: World Labs' own demo pages: a world first, full screen, text floating on it.
-   PICTURE: the live splat, its capture cameras and its training replay.
-   COLOUR and TYPE: near-black stage, white type, one cool accent; Inter Tight, JetBrains Mono for code (the user asked for this look).
-   LAYOUT: full-bleed viewer with floating controls, then a narrow reading column of steps with code. */
 :root{color-scheme:dark;--bg:#09090b;--panel:#141417cc;--ink:#f4f4f5;--dim:#a1a1aa;--line:#27272a;--acc:#7dd3fc;--code:#111114}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
@@ -80,19 +75,19 @@ th{color:var(--dim);font-weight:500}
   <section>
     <p class="kicker">Progressive reconstruction</p>
     <h2>What each new photo buys, and what it costs</h2>
-    <p>Same 31 COLMAP-posed photos and same gsplat settings as the <a href="../#pipeline">main demo</a>, but the photos join the optimization in capture order: 2 at the start, then one more every 240 iterations (7,200 iterations in all). Each stage samples only the photos already in, favouring the newest one. Times are GPU time on one RTX 4090, measured per stage with the evaluations left out.</p>
+    <p>Same 31 COLMAP-posed photos and the same trainer as the <a href="../#pipeline">main demo</a>, but the photos join the optimization in capture order: 2 at the start, then one more every 240 iterations (7,200 iterations in all). Each stage samples only the photos already in and draws the newest one 35% of the time, and densification continues until 85% of the iterations (60% in the main demo). Times are GPU time on one RTX 4090, measured per stage with the evaluations left out.</p>
     <div class="legend"><span><span class="sw" style="background:#7dd3fc"></span>held-out PSNR (28 frames never trained on)</span></div>
     <div class="curve" id="cpsnr" role="img" aria-label="Held-out PSNR against number of photos"></div>
     <div class="legend"><span><span class="sw" style="background:#fde047"></span>cumulative training time</span></div>
     <div class="curve" id="ctime" role="img" aria-label="Cumulative training seconds against number of photos"></div>
     <table>
-      <thead><tr><th>Photos</th><th>Iterations</th><th>This stage</th><th>Total so far</th><th>Gaussians</th><th>Held-out PSNR</th><th>PSNR on its photos</th></tr></thead>
+      <thead><tr><th>Photos</th><th>Iterations</th><th>This stage</th><th>Total so far</th><th>Gaussians</th><th>In the viewer</th><th>Held-out PSNR</th><th>PSNR on its photos</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="note" id="cmp"></p>
-    <p>Early photos are cheap (under a second per stage at a few thousand Gaussians); stages get slower as densification grows the splat past a million Gaussians. Held-out quality climbs with every photo because each one covers more of the greenhouse, but ends below the all-at-once run: the first photos are over-fitted before the rest arrive.</p>
-<pre><button class="cp" type="button">Copy</button>PER_VIEW=240 ./run_train_prog.sh      # scripts/train_progressive.py
-# writes snaps/views_XX.splat and train_summary.json (per-stage seconds, Gaussians, PSNR)</pre>
+    <p>Early photos are cheap (under a second per stage at a few thousand Gaussians); stages get slower as densification grows the splat past a million Gaussians. Held-out quality climbs with every photo because each one covers more of the greenhouse, and ends 1.3 dB below the all-at-once run. The two runs also differ in densification and sampling, so this gap does not isolate the order in which the photos arrive. Once the splat passes 250,000 Gaussians, the viewer loads only the 250,000 most opaque ones (<code>SNAP_MAX</code> in <code>train_progressive.py</code>), which keeps each snapshot near 4 MB; PSNR is measured on the full splat.</p>
+<pre><button class="cp" type="button">Copy</button>PER_VIEW=240 python scripts/train_progressive.py run prog
+# writes prog/snaps/views_XX.splat and prog/train_summary.json (per-stage seconds, Gaussians, PSNR)</pre>
   </section>
 </main>
 <script type="importmap">
@@ -134,9 +129,9 @@ try {
     chart($("ctime"), ST.map(p => [p.views, p.train_seconds, S.some(q => q.views === p.views)]), 0, 40, [0, 10, 20, 30, 40], "#fde047", v => v.toFixed(v < 10 && v % 1 ? 1 : 0) + " s");
   };
   const ro = new ResizeObserver(draw); ro.observe($("cpsnr")); ro.observe($("ctime"));
-  $("rows").innerHTML = S.map(p => `<tr><td class="num">${p.views}</td><td class="num">${p.iter.toLocaleString()}</td><td class="num">${p.stage_seconds.toFixed(2)} s</td><td class="num">${p.train_seconds.toFixed(1)} s</td><td class="num">${p.gaussians.toLocaleString()}</td><td class="num">${p.heldout_psnr.toFixed(1)} dB</td><td class="num">${p.seen_psnr.toFixed(1)} dB</td></tr>`).join("");
+  $("rows").innerHTML = S.map(p => `<tr><td class="num">${p.views}</td><td class="num">${p.iter.toLocaleString()}</td><td class="num">${p.stage_seconds.toFixed(2)} s</td><td class="num">${p.train_seconds.toFixed(1)} s</td><td class="num">${p.gaussians.toLocaleString()}</td><td class="num">${p.snap_gaussians.toLocaleString()}</td><td class="num">${p.heldout_psnr.toFixed(1)} dB</td><td class="num">${p.seen_psnr.toFixed(1)} dB</td></tr>`).join("");
   const A = R.all_at_once;
-  $("cmp").textContent = `All 31 photos from the start (main demo): ${A.iters.toLocaleString()} iterations, ${A.seconds.toFixed(1)} s, ${A.heldout_psnr.toFixed(1)} dB held-out. One at a time: ${ST.at(-1).iter.toLocaleString()} iterations, ${R.train_seconds.toFixed(1)} s, ${S.at(-1).heldout_psnr.toFixed(1)} dB.`;
+  $("cmp").textContent = `All 31 photos from the start (main demo): ${A.iters.toLocaleString()} iterations, ${A.seconds.toFixed(1)} s wall clock with evaluations, ${A.heldout_psnr.toFixed(1)} dB held-out. One at a time: ${ST.at(-1).iter.toLocaleString()} iterations, ${R.train_seconds.toFixed(1)} s of GPU time without evaluations, ${S.at(-1).heldout_psnr.toFixed(1)} dB.`;
 
   // ---- scene (same framing as the main demo)
   const cv = $("cv"), hero = cv.parentElement;
