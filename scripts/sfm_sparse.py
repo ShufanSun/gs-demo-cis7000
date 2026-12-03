@@ -37,8 +37,6 @@ cam = next(iter(rec.cameras.values()))
 fx, fy, cx, cy = cam.params[:4]
 ref = pycolmap.Reconstruction(f"{SCENE}/sparse/0")
 refc2w = {img.name: c2w_of(img) for img in ref.images.values()}
-rcam = next(iter(ref.cameras.values()))
-sx = 960 / rcam.width                                   # DL3DV's model is at full resolution; our photos are images_4
 # similarity (ref -> ours) from camera centres of the shared photos (Umeyama)
 shared = [n for n in ours if n in refc2w]
 A = np.array([refc2w[n][:3, 3] for n in shared]); Bp = np.array([ours[n][:3, 3] for n in shared])

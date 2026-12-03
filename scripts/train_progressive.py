@@ -8,15 +8,14 @@ from gsplat import rasterization
 from gsplat.strategy import DefaultStrategy
 
 CAP, OUT = sys.argv[1], sys.argv[2]
-ITERS = int(sys.argv[3]) if len(sys.argv) > 3 else 7000
-dev = "cuda"; torch.manual_seed(0); os.makedirs(OUT, exist_ok=True)
+dev = "cuda"; torch.manual_seed(0); np.random.seed(0); os.makedirs(OUT, exist_ok=True)   # view sampling uses np.random
 
 # ---- data: our sparse COLMAP reconstruction (sfm_sparse.py): train photos + held-out photos with aligned poses
 T = json.load(open(f"{CAP}/transforms.json"))
 W, H = T["w"], T["h"]
 K = torch.tensor([[T["fl_x"], 0, T["cx"]], [0, T["fl_y"], T["cy"]], [0, 0, 1]], dtype=torch.float32, device=dev)
 def load(frames):
-    ims = [torch.from_numpy(np.asarray(Image.open(f["file_path"].replace("/w/", "/w/")).convert("RGB").resize((W, H)), np.float32) / 255.0) for f in frames]
+    ims = [torch.from_numpy(np.asarray(Image.open(f["file_path"]).convert("RGB").resize((W, H)), np.float32) / 255.0) for f in frames]
     vs = [torch.from_numpy(np.linalg.inv(np.asarray(f["c2w_cv"], np.float32))) for f in frames]
     return torch.stack(ims).to(dev), torch.stack(vs).to(dev)
 tr_imgs, tr_views = load(T["train"]); te_imgs, te_views = load(T["test"][::10])
@@ -82,7 +81,7 @@ strategy.check_sanity(params, opts); state = strategy.initialize_state(scene_sca
 sched = torch.optim.lr_scheduler.ExponentialLR(opts["means"], gamma=0.01 ** (1.0 / ITERS))
 os.makedirs(f"{OUT}/snaps", exist_ok=True)
 stages, snap_log = [], []
-torch.cuda.synchronize(); t0 = time.time(); it = 0; train_s = 0.0
+torch.cuda.synchronize(); it = 0; train_s = 0.0
 for k in range(K0, NV + 1):
     ts = time.time()
     for j in range(PER):
@@ -105,27 +104,3 @@ res = dict(mode="progressive", per_view_iters=PER, views=NV, iters=it, train_sec
            heldout_psnr=snap_log[-1]["heldout_psnr"], heldout_views=len(test), stages=stages, snaps=snap_log)
 json.dump(res, open(f"{OUT}/train_summary.json", "w"), indent=1)
 print({k: v for k, v in res.items() if k not in ("stages", "snaps")}, flush=True)
-raise SystemExit
-snap_log.append(dict(iter=ITERS, gaussians=save_splat(f"{OUT}/snaps/iter_{ITERS:05d}.splat"), heldout_psnr=round(psnr_on(test), 2)))
-res = dict(snaps=snap_log, iters=ITERS, gaussians=len(params["means"]), train_psnr=round(psnr_on(train[::4]), 2),
-           heldout_psnr=round(psnr_on(test), 2), heldout_views=len(test), seconds=round(time.time() - t0, 1), log=log)
-print(res, flush=True)
-json.dump(res, open(f"{OUT}/train_summary.json", "w"), indent=1)
-with torch.no_grad():                                        # held-out view comparison image: ground truth | splat
-    row = [torch.cat([imgs[i], render(i)[0]], 1) for i in test[:4]]
-    Image.fromarray((torch.cat(row, 0).cpu().numpy() * 255).astype(np.uint8)).save(f"{OUT}/heldout_gt_vs_splat.jpg", quality=90)
-
-# ---- export: standard 3DGS .ply (SH degree 0), readable by Spark, SuperSplat, Blender, three.js
-with torch.no_grad():
-    keep = torch.sigmoid(params["opacities"]) > 0.02
-    m = params["means"][keep].cpu().numpy(); s = params["scales"][keep].cpu().numpy()
-    q = Fn.normalize(params["quats"][keep], dim=-1).cpu().numpy(); o = params["opacities"][keep].cpu().numpy()
-    rgb = torch.sigmoid(params["colors"][keep]).cpu().numpy()
-    dc = (rgb - 0.5) / 0.28209479177387814                   # RGB -> SH DC coefficient
-n = len(m)
-props = ["x", "y", "z", "nx", "ny", "nz", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"]
-arr = np.concatenate([m, np.zeros((n, 3)), dc, o[:, None], s, q], 1).astype(np.float32)
-with open(f"{OUT}/scene.ply", "wb") as fh:
-    fh.write(("ply\nformat binary_little_endian 1.0\nelement vertex %d\n" % n + "".join(f"property float {p}\n" for p in props) + "end_header\n").encode())
-    fh.write(arr.tobytes())
-print("EXPORTED", n, "gaussians", round(os.path.getsize(f"{OUT}/scene.ply") / 1e6, 1), "MB")

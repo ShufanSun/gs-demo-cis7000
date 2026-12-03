@@ -1,7 +1,8 @@
-"""Gaussian-splatting demo on real photos, step 2 (optimize). Same trainer as train_splat.py, fed by sfm_sparse.py.\nOriginal docstring: Gaussian-splatting demo, step 2 (train): fit a 3D Gaussian splat to the captured views with gsplat
-(the rasteriser nerfstudio's Splatfacto uses), then export a standard 3DGS .ply that Spark, SuperSplat or
-Blender can open. Every 8th view is held out to report PSNR on views the model never saw.
-usage: python train_splat.py CAPTURE_DIR WORLD_DIR OUT_DIR [iters=7000]"""
+"""Gaussian-splatting demo on real photos, step 2 (optimize): fit a 3D Gaussian splat with gsplat (the rasteriser
+nerfstudio's Splatfacto uses) to the photos sfm_sparse.py registered, the same trainer as train_splat.py. Saves a .splat
+snapshot at each iteration listed in SNAPS, reports PSNR on every 10th photo sfm_sparse.py held out, and exports a
+standard 3DGS .ply that Spark, SuperSplat or Blender can open.
+usage: SNAPS=0,100,300 python train_real.py SFM_DIR OUT_DIR [iters=7000]"""
 import json, math, os, sys, time
 import numpy as np, torch, torch.nn.functional as Fn
 from PIL import Image
@@ -10,14 +11,14 @@ from gsplat.strategy import DefaultStrategy
 
 CAP, OUT = sys.argv[1], sys.argv[2]
 ITERS = int(sys.argv[3]) if len(sys.argv) > 3 else 7000
-dev = "cuda"; torch.manual_seed(0); os.makedirs(OUT, exist_ok=True)
+dev = "cuda"; torch.manual_seed(0); np.random.seed(0); os.makedirs(OUT, exist_ok=True)   # view sampling uses np.random
 
 # ---- data: our sparse COLMAP reconstruction (sfm_sparse.py): train photos + held-out photos with aligned poses
 T = json.load(open(f"{CAP}/transforms.json"))
 W, H = T["w"], T["h"]
 K = torch.tensor([[T["fl_x"], 0, T["cx"]], [0, T["fl_y"], T["cy"]], [0, 0, 1]], dtype=torch.float32, device=dev)
 def load(frames):
-    ims = [torch.from_numpy(np.asarray(Image.open(f["file_path"].replace("/w/", "/w/")).convert("RGB").resize((W, H)), np.float32) / 255.0) for f in frames]
+    ims = [torch.from_numpy(np.asarray(Image.open(f["file_path"]).convert("RGB").resize((W, H)), np.float32) / 255.0) for f in frames]
     vs = [torch.from_numpy(np.linalg.inv(np.asarray(f["c2w_cv"], np.float32))) for f in frames]
     return torch.stack(ims).to(dev), torch.stack(vs).to(dev)
 tr_imgs, tr_views = load(T["train"]); te_imgs, te_views = load(T["test"][::10])

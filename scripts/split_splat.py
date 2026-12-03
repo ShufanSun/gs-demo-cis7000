@@ -10,20 +10,30 @@ PLY, WORLD, OUT = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 raw = open(PLY, "rb").read()
 head, body = raw.split(b"end_header\n", 1)
-props = [l.split()[-1].decode() for l in head.split(b"\n") if l.startswith(b"property")]
+lines = head.split(b"\n")
+vline = next(k for k, l in enumerate(lines) if l.startswith(b"element vertex"))   # comment lines may come before it
+plines = [l for l in lines if l.startswith(b"property")]
+if any(l.split()[1] != b"float" for l in plines): sys.exit("split_splat.py reads PLY files whose properties are all float32")
+props = [l.split()[-1].decode() for l in plines]
 A = np.frombuffer(body, np.float32).reshape(-1, len(props)).copy()
 xyz = A[:, :3]
 
 
 def write(path, rows):
+    out = lines.copy(); out[vline] = f"element vertex {len(rows)}".encode()
     with open(path, "wb") as fh:
-        fh.write(head.replace(head.split(b"\n")[2], f"element vertex {len(rows)}".encode()) + b"end_header\n")
+        fh.write(b"\n".join(out) + b"end_header\n")
         fh.write(rows.astype(np.float32).tobytes())
 
 
-def quat_xyzw(R):
-    w = np.sqrt(max(1e-12, 1 + R[0, 0] + R[1, 1] + R[2, 2])) / 2
-    return [(R[2, 1] - R[1, 2]) / (4 * w), (R[0, 2] - R[2, 0]) / (4 * w), (R[1, 0] - R[0, 1]) / (4 * w), w]
+def quat_xyzw(R):   # as in motion_export.py: valid for every rotation (the trace-only form divides by ~0 near 180 degrees)
+    t = np.trace(R)
+    if t > 0:
+        s = np.sqrt(t + 1) * 2; return [(R[2, 1] - R[1, 2]) / s, (R[0, 2] - R[2, 0]) / s, (R[1, 0] - R[0, 1]) / s, s / 4]
+    i = int(np.argmax(np.diag(R))); j, k = (i + 1) % 3, (i + 2) % 3
+    s = np.sqrt(1 + R[i, i] - R[j, j] - R[k, k]) * 2; q = [0, 0, 0, 0]
+    q[i] = s / 4; q[j] = (R[j, i] + R[i, j]) / s; q[k] = (R[k, i] + R[i, k]) / s; q[3] = (R[k, j] - R[j, k]) / s
+    return q
 
 
 names = {4: "stick", 5: "yellow", 6: "red", 7: "pink", 8: "green", 9: "blue", 10: "purple"}   # 4 = the skewer on the turntable (a control in the video)
