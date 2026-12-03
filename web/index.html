@@ -201,7 +201,7 @@ try {
   let mode = "replay", playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, tf = 0;
   const scrub = document.getElementById("scrub"), flab = document.getElementById("flab"), playB = document.getElementById("play");
   const setFrame = f => {
-    tf = f; const k = Math.min(motion.frames - 1, Math.floor(f));
+    tf = f; const k = Math.max(0, Math.min(motion.frames - 1, Math.floor(f) || 0));
     for (const p of pieces) { const s = motion.pieces[p.b.name][k]; p.m.position.set(s[0], s[1], s[2]); p.m.quaternion.set(s[3], s[4], s[5], s[6]); }
     scrub.value = k; flab.textContent = "frame " + k + " / " + (motion.frames - 1);
   };
@@ -222,7 +222,7 @@ try {
   say("");
   const tmpQ = new THREE.Quaternion(); let last = performance.now(), acc = 0;
   renderer.setAnimationLoop(now => {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;   // rAF time can trail the start time on the first frame
     if (mode === "replay") {
       if (playing) setFrame((tf + dt * motion.fps) % motion.frames);
       controls.update(); renderer.render(scene, camera); return;
