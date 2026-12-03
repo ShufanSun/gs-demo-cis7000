@@ -49,11 +49,22 @@ th{color:var(--dim);font-weight:500}
 .dl a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #ffffff26;background:#ffffff0d;color:var(--ink);text-decoration:none;font-weight:500}
 .dl a:hover{border-color:var(--acc)}.dl small{color:var(--dim);font-weight:400}
 .links td:first-child{white-space:nowrap}
+.hero video.rv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;cursor:pointer}
+.deck{position:relative;aspect-ratio:16/9;background:#fff;border-radius:12px;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:default;outline:none}
+.deck:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.deck img{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+.deck.zoomed{cursor:grab}.deck.dragging{cursor:grabbing}
+.deck:fullscreen{border-radius:0;border:0;background:#000;aspect-ratio:auto}
+.deck:fullscreen img{object-fit:contain}
+.deckbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px}
+.deckbar .lab{font:13px "JetBrains Mono",monospace;color:var(--dim);min-width:64px;text-align:center}
+.deckbar .sp{flex:1}
 </style>
 </head>
 <body>
 <section class="hero" aria-label="Interactive splat viewer">
   <canvas id="cv" aria-label="3D view of a Gaussian splat with its capture cameras"></canvas>
+  <video id="rv" class="rv" poster="data/replay/poster.jpg" muted playsinline preload="metadata" hidden aria-label="Pre-rendered training replay; click to return to the live view"><source src="data/replay/training.webm" type="video/webm"><source src="data/replay/training.mp4" type="video/mp4"></video>
   <div class="over">
     <h1>World Labs tools, hands-on</h1>
     <p>A greenhouse from the DL3DV benchmark, rebuilt from just 31 photos as a Gaussian splat and rendered live with Spark. Replay its optimization, show the cameras it learned from, fly their path, and edit it in place.</p>
@@ -62,8 +73,8 @@ th{color:var(--dim);font-weight:500}
   <div class="dock">
     <div class="tl">
       <button class="chip" id="play" type="button">Replay training</button>
-      <input id="step" type="range" min="0" max="6" value="6" step="1" aria-label="Training stage">
-      <span class="lab" id="slab">iter 7000 · 20.1 dB</span>
+      <input id="step" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training replay position">
+      <span class="lab" id="slab">final splat · 20.1 dB</span>
     </div>
     <div class="row">
       <button class="chip" id="cams" type="button" aria-pressed="true">Capture cameras</button>
@@ -75,7 +86,7 @@ th{color:var(--dim);font-weight:500}
 </section>
 
 <main class="wrap">
-  <nav class="toc" aria-label="Sections"><a href="#tools">The tools</a><a href="#spark">Spark</a><a href="#marble">Marble</a><a href="#atlas">Atlas</a><a href="#pipeline">How this splat was made</a><a href="#physics">Splats + physics</a><a href="progressive/">Adding cameras one at a time</a><a href="#downloads">Slides &amp; links</a></nav>
+  <nav class="toc" aria-label="Sections"><a href="#tools">The tools</a><a href="#spark">Spark</a><a href="#marble">Marble</a><a href="#atlas">Atlas</a><a href="#pipeline">How this splat was made</a><a href="#physics">Splats + physics</a><a href="progressive/">Adding cameras one at a time</a><a href="gallery/">Gallery</a><a href="#downloads">Slides &amp; links</a></nav>
 
   <section id="tools">
     <p class="kicker">Overview</p>
@@ -190,8 +201,8 @@ worldlabs operations download OPERATION_ID --out scene</pre>
 <pre><button class="cp" type="button">Copy</button>SNAPS=0,100,300,700,1500,3500 python scripts/train_real.py run splat 7000
 # gsplat 1.5.3, 7,000 iterations, 37 s on one RTX 4090; writes splat/snaps/*.splat and splat/scene.ply</pre>
     <h3>3. Put it on the web (Spark)</h3>
-    <p>Prefer to see the photos arrive one by one, with timings? See <a href="progressive/">adding cameras one at a time</a>.</p>
-    <p>Each saved stage is a <code>.splat</code> file, compressed to <code>.spz</code> (0.07 to 13.2 MB) and loaded as a <code>SplatMesh</code>, as in Spark step 1. Code for all three steps is under <a href="#downloads">Scripts</a> below.</p>
+    <p>Prefer to see the photos arrive one by one, with timings? See <a href="progressive/">adding cameras one at a time</a>. More scenes reconstructed the same way, in a viewer that only draws while you move: the <a href="gallery/">gallery</a>.</p>
+    <p>The final splat is compressed to <code>.spz</code> (13.2 MB) and loaded as a <code>SplatMesh</code>, as in Spark step 1. The replay above is a pre-rendered video (1 MB) of 62 saved stages seen from one held-out camera, so the page never downloads or draws the intermediate splats. Code for all three steps is under <a href="#downloads">Scripts</a> below.</p>
   </section>
 
   <section id="physics">
@@ -203,7 +214,19 @@ worldlabs operations download OPERATION_ID --out scene</pre>
   <section id="downloads">
     <p class="kicker">Take it with you</p>
     <h2>Slides</h2>
-    <p>The CIS 7000 presentation (14 slides): pipeline, installing the tools, visualizations and the one-photo-at-a-time ablation. Speaker notes are in the PowerPoint file.</p>
+    <p>The CIS 7000 presentation (14 slides): pipeline, installing the tools, visualizations and the one-photo-at-a-time ablation. Speaker notes are in the PowerPoint file. Arrow keys or the ‹ › buttons change slides; zoom with − / +, Ctrl + scroll or a pinch, drag to pan, and Full screen to present.</p>
+    <div class="deck" id="deck" tabindex="0" role="region" aria-roledescription="slide viewer" aria-label="Slides"><img id="deckimg" src="slides/img/slide-01.jpg" alt="Slide 1" draggable="false"></div>
+    <div class="deckbar">
+      <button class="chip" id="dprev" type="button" aria-label="Previous slide">‹</button>
+      <span class="lab" id="dnum" aria-live="polite">1 / 14</span>
+      <button class="chip" id="dnext" type="button" aria-label="Next slide">›</button>
+      <span class="sp"></span>
+      <button class="chip" id="dout" type="button" aria-label="Zoom out">−</button>
+      <span class="lab" id="dzoom">100%</span>
+      <button class="chip" id="din" type="button" aria-label="Zoom in">+</button>
+      <button class="chip" id="dfit" type="button">Fit</button>
+      <button class="chip" id="dfs" type="button">Full screen</button>
+    </div>
     <div class="dl">
       <a href="slides/GS_Reconstruction_World_Labs_Tools.pptx" download>PowerPoint <small>.pptx · 3.0 MB</small></a>
       <a href="slides/GS_Reconstruction_World_Labs_Tools.pdf" download>PDF <small>2.8 MB</small></a>
@@ -297,28 +320,12 @@ try {
   const ball = new SplatEditSdf({ type: SplatEditSdfType.SPHERE, radius: ERASE_RADIUS, opacity: 0 });
   ball.position.set(...ERASE_CENTRE); edit.add(ball);
 
-  // ---- training stages: load the final one first, the rest behind it
-  const snaps = S.map(p => ({ ...p, mesh: null, ready: false }));
-  let cur = snaps.length - 1, want = cur, erased = false;   // want: the stage asked for; cur: the stage on screen
-  // Spark draws every SplatMesh in the scene, hidden or not: only the shown stage stays attached
-  const load = i => {
-    const url = `data/snaps/iter_${String(snaps[i].iter).padStart(5, "0")}.spz`, m = new SplatMesh({ url });
-    snaps[i].mesh = m; world.add(m);
-    return loaded(m, url).then(() => { snaps[i].ready = true; if (i === want) show(i); else if (i !== cur) world.remove(m); });
-  };
-  const show = i => {   // a stage still downloading is stood in for by the nearest loaded earlier one
-    want = i;
-    let j = i; while (j > 0 && !snaps[j].ready) j--;
-    if (!snaps[j].ready) j = cur;
-    snaps.forEach((s, k) => { if (s.mesh && s.ready) { if (k === j) world.add(s.mesh); else world.remove(s.mesh); } }); cur = j;
-    edit.removeFromParent(); if (erased) snaps[j].mesh.add(edit);   // the eraser follows the shown stage
-    $("step").value = i;
-    $("slab").textContent = `iter ${snaps[j].iter} · ${snaps[j].heldout_psnr.toFixed(1)} dB` + (j === i ? "" : ` · iter ${snaps[i].iter} loading…`);
-  };
-  say("Loading the splat…");
-  await load(snaps.length - 1);
-  show(cur); say("");
-  (async () => { for (let i = 0; i < snaps.length - 1; i++) await load(i); })().catch(err => say(err && err.message ? err.message : String(err)));
+  // ---- only the final splat is a live SplatMesh; the training replay is a pre-rendered video (data/replay/)
+  let erased = false;
+  const finalUrl = `data/snaps/iter_${String(S.at(-1).iter).padStart(5, "0")}.spz`, finalMesh = new SplatMesh({ url: finalUrl });
+  say("Loading the splat…"); world.add(finalMesh); await loaded(finalMesh, finalUrl); say("");
+  let heroVisible = true;
+  new IntersectionObserver(es => { heroVisible = es[0].isIntersecting; }).observe(hero);   // no drawing while scrolled away
 
   // ---- capture cameras: frustums with their photos
   const camGroup = new THREE.Group(); world.add(camGroup);
@@ -336,12 +343,25 @@ try {
 
   // ---- controls
   const press = (id, on) => $(id).setAttribute("aria-pressed", String(on));
-  let replay = false, rt = 0;
-  $("play").addEventListener("click", () => { replay = !replay; rt = 0; $("play").textContent = replay ? "Stop" : "Replay training"; if (replay) show(0); });
-  $("step").addEventListener("input", () => { replay = false; $("play").textContent = "Replay training"; show(+$("step").value); });
+  const rv = $("rv"), finalLabel = `final splat · ${S.at(-1).heldout_psnr.toFixed(1)} dB`; let videoOn = false;
+  const dur = () => rv.duration || 9.37;
+  const endVideo = () => { if (videoOn) renderer.setAnimationLoop(loop); videoOn = false; rv.pause(); rv.hidden = true; $("play").textContent = "Replay training"; $("step").value = 1000; $("slab").textContent = finalLabel; };
+  const startVideo = () => { if (!videoOn) renderer.setAnimationLoop(null); videoOn = true; rv.hidden = false; };   // the 3D loop stops while the video shows
+  $("play").addEventListener("click", () => {
+    if (videoOn && !rv.paused) return endVideo();
+    startVideo(); if (rv.readyState < 3) { rv.preload = "auto"; rv.load(); } else if (rv.ended || +$("step").value >= 1000) rv.currentTime = 0;
+    rv.play().catch(() => {}); $("play").textContent = "Stop";
+  });
+  rv.addEventListener("timeupdate", () => { if (videoOn) { $("step").value = Math.round(1000 * rv.currentTime / dur()); $("slab").textContent = `replay ${rv.currentTime.toFixed(1)} / ${dur().toFixed(1)} s`; } });
+  rv.addEventListener("ended", () => setTimeout(() => { if (rv.ended) endVideo(); }, 700));
+  rv.addEventListener("click", endVideo);
+  $("step").addEventListener("input", () => {
+    const v = +$("step").value; if (v >= 1000) return endVideo();
+    startVideo(); rv.pause(); rv.currentTime = v / 1000 * dur(); $("play").textContent = "Replay training";
+  });
   $("cams").addEventListener("click", () => { const on = $("cams").getAttribute("aria-pressed") !== "true"; press("cams", on); camGroup.visible = on && !flying; });
   $("orbit").addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; press("orbit", controls.autoRotate); });
-  $("erase").addEventListener("click", () => { erased = !erased; press("erase", erased); show(want); });
+  $("erase").addEventListener("click", () => { erased = !erased; press("erase", erased); endVideo(); edit.removeFromParent(); if (erased) finalMesh.add(edit); });
   const order = camMats.map((M, k) => k);   // DL3DV frames are already in capture order
   const flyPose = (t, outP, outQ) => {   // forward along the capture order, then back: the path is not a loop
     const n = order.length, period = 2 * (n - 1), f = t % period, s = f <= n - 1 ? f : period - f;
@@ -354,7 +374,7 @@ try {
     outP.lerpVectors(pa, pb, w); outQ.slerpQuaternions(qa, qb, w);
   };
   $("fly").addEventListener("click", () => {
-    flying = !flying; press("fly", flying); controls.enabled = !flying;
+    endVideo(); flying = !flying; press("fly", flying); controls.enabled = !flying;
     camGroup.visible = !flying && $("cams").getAttribute("aria-pressed") === "true";   // frustums would cut across the fly-through view
     camera.fov = flying ? flyFov(camera.aspect) : 60; camera.updateProjectionMatrix();
     if (!flying) { controls.target.copy(target); camera.position.set(...meta.start); controls.update(); }
@@ -362,22 +382,63 @@ try {
 
   let last = performance.now();
   const P = new THREE.Vector3(), Q = new THREE.Quaternion();
-  renderer.setAnimationLoop(now => {
+  function loop(now) {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-    if (replay) {
-      rt += dt; const i = Math.min(snaps.length - 1, Math.floor(rt / 1.1));
-      if (i !== want) show(i);
-      if (rt > snaps.length * 1.1 + 1) { replay = false; $("play").textContent = "Replay training"; }
-    }
+    if (videoOn || !heroVisible || document.hidden) return;   // the video covers the view, or nobody can see it: no GPU work
     if (flying) { world.updateMatrixWorld(); ft += dt * 1.6; flyPose(ft, P, Q); camera.position.copy(P); camera.quaternion.copy(Q); }
     else controls.update();
     renderer.render(scene, camera);
-  });
+  }
+  renderer.setAnimationLoop(loop);
 } catch (err) {
   const gl2 = !!document.createElement("canvas").getContext("webgl2");
   say("The 3D view could not start here: " + (err && err.message ? err.message : "unknown error") + (gl2 ? "." : ". It needs WebGL2, which this browser does not provide."));
 }
 }
+</script>
+<script>
+// slide viewer: one image per slide, zoom about a point, drag to pan, full screen
+(() => {
+  const N = 14, deck = document.getElementById("deck"), img = document.getElementById("deckimg");
+  const src = i => `slides/img/slide-${String(i + 1).padStart(2, "0")}.jpg`;
+  let i = 0, z = 1, tx = 0, ty = 0;
+  const box = () => deck.getBoundingClientRect();
+  const clamp = () => { const r = box(); tx = Math.min(0, Math.max(r.width * (1 - z), tx)); ty = Math.min(0, Math.max(r.height * (1 - z), ty)); };
+  const apply = () => { clamp(); img.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; deck.classList.toggle("zoomed", z > 1);
+    document.getElementById("dzoom").textContent = Math.round(z * 100) + "%"; };
+  const zoomAt = (nz, cx, cy) => { nz = Math.min(6, Math.max(1, nz)); tx = cx - (cx - tx) * nz / z; ty = cy - (cy - ty) * nz / z; z = nz; apply(); };
+  const centre = () => { const r = box(); return [r.width / 2, r.height / 2]; };
+  const go = k => { i = (k + N) % N; img.src = src(i); img.alt = `Slide ${i + 1}`; z = 1; tx = ty = 0; apply();
+    document.getElementById("dnum").textContent = `${i + 1} / ${N}`; new Image().src = src((i + 1) % N); };
+  document.getElementById("dprev").onclick = () => go(i - 1);
+  document.getElementById("dnext").onclick = () => go(i + 1);
+  document.getElementById("din").onclick = () => zoomAt(z * 1.4, ...centre());
+  document.getElementById("dout").onclick = () => zoomAt(z / 1.4, ...centre());
+  document.getElementById("dfit").onclick = () => { z = 1; tx = ty = 0; apply(); };
+  document.getElementById("dfs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : deck.requestFullscreen?.();
+  document.addEventListener("fullscreenchange", () => { z = 1; tx = ty = 0; apply(); deck.focus(); });
+  deck.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { go(i + 1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { go(i - 1); e.preventDefault(); }
+    else if (e.key === "+" || e.key === "=") zoomAt(z * 1.4, ...centre());
+    else if (e.key === "-") zoomAt(z / 1.4, ...centre());
+    else if (e.key === "0") { z = 1; tx = ty = 0; apply(); }
+  });
+  deck.addEventListener("wheel", e => { if (!e.ctrlKey && z === 1) return; e.preventDefault(); const r = box();
+    zoomAt(z * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  deck.addEventListener("dblclick", e => { const r = box(); zoomAt(z > 1 ? 1 : 2.5, e.clientX - r.left, e.clientY - r.top); });
+  const pts = new Map(); let last = null, pinch = 0;
+  deck.addEventListener("pointerdown", e => { deck.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = [e.clientX, e.clientY]; deck.classList.add("dragging"); });
+  deck.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = box();
+      if (pinch) zoomAt(z * d / pinch, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pinch = d; return; }
+    if (z > 1) { tx += e.clientX - last[0]; ty += e.clientY - last[1]; apply(); } last = [e.clientX, e.clientY];
+  });
+  const up = e => { pts.delete(e.pointerId); pinch = 0; if (!pts.size) deck.classList.remove("dragging"); };
+  deck.addEventListener("pointerup", up); deck.addEventListener("pointercancel", up);
+  new ResizeObserver(apply).observe(deck);
+})();
 </script>
 </body>
 </html>

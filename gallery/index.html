@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splat Gallery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: a lab tutorial with the calm of a product launch page.
+   IDEA: World Labs' own demo pages: a world first, full screen, text floating on it.
+   PICTURE: the live splat, its capture cameras and its training replay.
+   COLOUR and TYPE: near-black stage, white type, one cool accent; Inter Tight, JetBrains Mono for code (the user asked for this look).
+   LAYOUT: full-bleed viewer with floating controls, then a narrow reading column of steps with code. */
+:root{color-scheme:dark;--bg:#09090b;--panel:#141417cc;--ink:#f4f4f5;--dim:#a1a1aa;--line:#27272a;--acc:#7dd3fc;--code:#111114}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Inter Tight",system-ui,-apple-system,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+.hero{position:relative;height:min(92vh,900px);min-height:520px;background:#000}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.over{position:absolute;left:max(24px,4vw);top:max(24px,4vh);max-width:520px;pointer-events:none}
+.over h1{font-weight:600;font-size:clamp(32px,4.4vw,52px);line-height:1.05;margin:0 0 12px;letter-spacing:-.01em;text-wrap:balance}
+.over p{color:#d4d4d8;margin:0;font-size:17px;max-width:44ch;text-shadow:0 1px 12px #000}
+.dock{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;width:min(920px,calc(100% - 32px));background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #ffffff1a;border-radius:16px;padding:12px 14px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 14px "Inter Tight",sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #ffffff26;background:#ffffff0d;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.tl input{width:100%;accent-color:var(--acc);min-height:32px}
+.tl .lab{font:13px "JetBrains Mono",monospace;color:var(--dim);white-space:nowrap}
+.status{position:absolute;right:20px;top:20px;font:13px "JetBrains Mono",monospace;color:#e4e4e7;background:#000a;padding:6px 10px;border-radius:8px}
+.wrap{max-width:860px;margin:0 auto;padding:64px max(16px,4vw) 96px}
+.toc{display:flex;flex-wrap:wrap;gap:8px 18px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:40px;font-size:15px}
+.toc a{color:var(--dim);text-decoration:none}.toc a:hover{color:var(--ink)}
+h2{font-weight:600;font-size:clamp(26px,3vw,34px);line-height:1.1;margin:64px 0 10px;letter-spacing:-.01em}
+h3{font-weight:600;font-size:19px;margin:30px 0 6px}
+p{margin:0 0 12px;color:#d4d4d8}
+.kicker{color:var(--acc);font-weight:500;font-size:15px}
+pre{position:relative;background:var(--code);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;color:#e4e4e7;margin:10px 0 18px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em;color:#e4e4e7;overflow-wrap:anywhere}
+.cp{position:absolute;top:8px;right:8px;font:12px "Inter Tight",sans-serif;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #ffffff26;background:#1f1f23;color:var(--ink);cursor:pointer}
+.note{border-left:2px solid var(--acc);padding:2px 0 2px 14px;color:var(--dim);font-size:15px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 18px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:500}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.curve{height:120px;border:1px solid var(--line);border-radius:12px;margin:8px 0 6px;position:relative}
+.curve svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:640px){.over{max-width:none;right:16px}.over p{font-size:15px}.dock{bottom:12px}.hero{height:86vh}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.dl{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 8px}
+.dl a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #ffffff26;background:#ffffff0d;color:var(--ink);text-decoration:none;font-weight:500}
+.dl a:hover{border-color:var(--acc)}.dl small{color:var(--dim);font-weight:400}
+.links td:first-child{white-space:nowrap}
+.scenes{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.scene{flex:0 0 auto;display:grid;grid-template-columns:64px auto;gap:8px;align-items:center;min-height:44px;padding:4px 12px 4px 4px;border-radius:12px;border:1px solid #ffffff26;background:#ffffff0d;color:var(--ink);font:500 14px "Inter Tight",sans-serif;cursor:pointer;text-align:left}
+.scene img{width:64px;height:36px;object-fit:cover;border-radius:8px;display:block}
+.scene[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+.scene:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.meter{font:13px "JetBrains Mono",monospace;color:var(--dim);margin-left:auto;white-space:nowrap}
+.meter b{color:var(--ink);font-weight:500}
+.seg{display:inline-flex;border:1px solid #ffffff26;border-radius:999px;overflow:hidden}
+.seg button{font:500 13px "Inter Tight",sans-serif;min-height:36px;padding:0 12px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#000}
+ul.tips{padding-left:20px;color:#d4d4d8}ul.tips li{margin:6px 0}
+</style>
+</head>
+<body>
+<section class="hero" aria-label="Splat gallery viewer">
+  <canvas id="cv" aria-label="3D view of the selected Gaussian splat"></canvas>
+  <div class="over">
+    <h1>Splat gallery</h1>
+    <p id="blurb">Four DL3DV scenes, each rebuilt from 31 to 40 photos with COLMAP and gsplat, rendered with Spark. Drag to look around; the viewer only draws while something changes.</p>
+  </div>
+  <div class="status" id="status">Loading…</div>
+  <div class="dock">
+    <div class="scenes" id="scenes" role="group" aria-label="Scenes"></div>
+    <div class="row">
+      <button class="chip" id="cams" type="button" aria-pressed="false">Capture cameras</button>
+      <span class="seg" role="group" aria-label="Render resolution"><button type="button" data-q="0.6">Low</button><button type="button" data-q="1" aria-pressed="true">Normal</button><button type="button" data-q="2">High</button></span>
+      <a class="chip" href="../" style="display:inline-flex;align-items:center;text-decoration:none">Main demo →</a>
+      <span class="meter" id="meter" aria-live="off"></span>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <section>
+    <p class="kicker">Gallery</p>
+    <h2>Same pipeline, different scenes</h2>
+    <p>Every scene went through the steps of the <a href="../#pipeline">main demo</a>: every 10th frame of a DL3DV benchmark video, COLMAP for the cameras, 7,000 gsplat iterations on one RTX 4090. Held-out PSNR is measured on frames the splat never trained on.</p>
+    <table>
+      <thead><tr><th>Scene</th><th>Photos used</th><th>Training</th><th>Gaussians trained → shown</th><th>Download</th><th>Held-out PSNR</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <h2>Keeping the GPU quiet</h2>
+    <ul class="tips">
+      <li><b>Draw on demand.</b> The page renders while you drag, plus about a second for Spark to finish sorting, then stops. An idle page costs no GPU time; the meter in the dock shows which state it is in.</li>
+      <li><b>Pause when unseen.</b> Rendering stops when the viewer scrolls out of view or the tab is hidden.</li>
+      <li><b>One scene at a time.</b> A scene loads only when you pick it; picking another reloads the page with that scene, so the browser frees the previous splat and GPU memory never holds more than one.</li>
+      <li><b>Fewer, better Gaussians.</b> Each splat keeps its 300,000 most opaque Gaussians and drops oversized floaters: about 10 MB instead of 30.</li>
+      <li><b>Resolution cap.</b> Normal draws one pixel per CSS pixel even on high-DPI screens; Low draws 0.6. Splat cost scales with pixels covered.</li>
+    </ul>
+<pre><button class="cp" type="button">Copy</button>let until = 0;                                    // keep drawing until this time
+const wake = (ms = 800) => { until = Math.max(until, performance.now() + ms); if (visible) renderer.setAnimationLoop(tick); };
+controls.addEventListener("change", () => wake());   // drag, zoom, damping
+function tick() {
+  controls.update();
+  if (performance.now() < until) renderer.render(scene, camera);
+  else renderer.setAnimationLoop(null);            // idle: no GPU work until the next change
+}</pre>
+<pre><button class="cp" type="button">Copy</button>./run_gallery.sh SCENE_ID ...     # sfm_sparse.py -> train_real.py -> gallery_meta.py (300k cap, framing)</pre>
+  </section>
+</main>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+  "@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.js"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+{
+const $ = id => document.getElementById(id), status = $("status");
+const say = t => { status.textContent = t; status.hidden = !t; };
+for (const b of document.querySelectorAll(".cp")) b.addEventListener("click", () => {
+  const txt = b.parentElement.textContent.replace(/^Copy/, "");
+  navigator.clipboard.writeText(txt).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200); }, () => {});
+});
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+try {
+  const scenes = await (await fetch("data/scenes.json")).json();
+  // ---- renderer: resolution capped, frames drawn only on demand
+  const cv = $("cv"), hero = cv.parentElement;
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: "high-performance" });
+  let quality = 1; const setPR = () => renderer.setPixelRatio(Math.min(devicePixelRatio, quality));
+  setPR();
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 200);
+  scene.add(new SparkRenderer({ renderer }));
+  const controls = new OrbitControls(camera, cv); controls.enableDamping = true;
+  let visible = true, until = 0, drawn = 0, t0 = performance.now(), fps = 0, splatInfo = "";
+  const meter = $("meter");
+  const showMeter = () => { meter.innerHTML = (performance.now() < until && visible ? `<b>drawing</b> ${fps ? fps + " fps" : ""}` : `<b>idle</b> no GPU work`) + (splatInfo ? " · " + splatInfo : ""); };
+  const tick = () => {
+    controls.update();
+    const now = performance.now();
+    if (now < until) {
+      renderer.render(scene, camera); drawn++;
+      if (now - t0 > 500) { fps = Math.round(drawn * 1000 / (now - t0)); drawn = 0; t0 = now; showMeter(); }
+    } else { renderer.setAnimationLoop(null); fps = 0; showMeter(); }
+  };
+  const wake = (ms = 800) => { until = Math.max(until, performance.now() + ms); if (visible) { renderer.setAnimationLoop(tick); } showMeter(); };
+  controls.addEventListener("change", () => wake());
+  new ResizeObserver(() => { const w = hero.clientWidth, h = hero.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); wake(); }).observe(hero);
+  new IntersectionObserver(es => { visible = es[0].isIntersecting && !document.hidden; if (visible) wake(); else renderer.setAnimationLoop(null); showMeter(); }).observe(hero);
+  document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) wake(); else renderer.setAnimationLoop(null); });
+
+  // ---- scene switching: one SplatMesh in memory at a time
+  const world = new THREE.Group(); world.matrixAutoUpdate = false; scene.add(world);
+  const camGroup = new THREE.Group(); camGroup.visible = false; world.add(camGroup);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.8 });
+  let mesh = null, loadId = 0;
+  const buildCams = meta => {
+    camGroup.children.forEach(c => c.geometry.dispose()); camGroup.clear();
+    const d = meta.frustum_depth, hw = d * Math.tan(meta.hfov_deg * Math.PI / 360), hh = hw / meta.aspect, pos = [];
+    for (const m16 of meta.c2w) {
+      const M = new THREE.Matrix4().set(...m16), o = new THREE.Vector3().setFromMatrixPosition(M);
+      const c = [[-hw, -hh, d], [hw, -hh, d], [hw, hh, d], [-hw, hh, d]].map(p => new THREE.Vector3(...p).applyMatrix4(M));
+      for (let i = 0; i < 4; i++) pos.push(o.x, o.y, o.z, c[i].x, c[i].y, c[i].z, c[i].x, c[i].y, c[i].z, c[(i + 1) % 4].x, c[(i + 1) % 4].y, c[(i + 1) % 4].z);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); camGroup.add(new THREE.LineSegments(g, lineMat));
+  };
+  const open = async i => {
+    const sc = scenes[i], id = ++loadId;
+    document.querySelectorAll(".scene").forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
+    say(`Loading ${sc.name} (${sc.meta.mb} MB)…`);
+    const old = mesh; mesh = null;
+    world.matrix.set(...sc.meta.world); world.matrixWorldNeedsUpdate = true;
+    buildCams(sc.meta);
+    camera.position.set(...sc.meta.start); controls.target.set(0, 0, 0); controls.update();
+    const m = new SplatMesh({ url: `data/${sc.id}/scene.splat` });
+    world.add(m); mesh = m;
+    if (old) world.remove(old);
+    await m.initialized;
+    if (old) old.dispose?.();                        // free the previous splat only once the new one is ready
+    if (id !== loadId) { world.remove(m); m.dispose?.(); return; }   // another scene was picked meanwhile
+    splatInfo = `${sc.meta.gaussians.toLocaleString()} Gaussians`; say(""); wake(6000);                                   // Spark finishes packing and sorting a new splat over the next frames
+  };
+  $("scenes").innerHTML = scenes.map((s, i) => `<button class="scene" type="button" aria-pressed="false" data-i="${i}"><img src="data/${s.id}/thumb.jpg" alt="" width="64" height="36">${s.name}</button>`).join("");
+  // switching reloads the page with ?s=N: the browser then frees the previous splat's GPU memory completely
+  document.querySelectorAll(".scene").forEach(b => b.addEventListener("click", () => { const u = new URL(location.href); u.searchParams.set("s", b.dataset.i); location.href = u; }));
+  $("cams").addEventListener("click", () => { camGroup.visible = !camGroup.visible; $("cams").setAttribute("aria-pressed", String(camGroup.visible)); wake(); });
+  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+    quality = +b.dataset.q; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); setPR();
+    renderer.setSize(hero.clientWidth, hero.clientHeight, false); wake();
+  }));
+  $("rows").innerHTML = scenes.map(s => `<tr><td>${s.name}</td><td class="num">${s.meta.photos} of ${s.meta.photos_total}</td><td class="num">${s.meta.train_seconds ? s.meta.train_seconds.toFixed(0) + " s" : "–"}</td><td class="num">${s.meta.gaussians_trained.toLocaleString()} → ${s.meta.gaussians.toLocaleString()}</td><td class="num">${s.meta.mb} MB</td><td class="num">${s.meta.heldout_psnr.toFixed(1)} dB</td></tr>`).join("");
+  await open(Math.min(scenes.length - 1, Math.max(0, +new URLSearchParams(location.search).get("s") || 0)));
+} catch (err) {
+  say("The 3D view could not start here (" + (err && err.message ? err.message : "error") + "). It needs WebGL2.");
+}
+}
+</script>
+</body>
+</html>
