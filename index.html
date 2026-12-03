@@ -50,6 +50,10 @@ th{color:var(--dim);font-weight:500}
 .curve svg{position:absolute;inset:0;width:100%;height:100%}
 @media(max-width:640px){.over{max-width:none;right:16px}.over p{font-size:15px}.dock{bottom:12px}.hero{height:86vh}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.dl{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 8px}
+.dl a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #ffffff26;background:#ffffff0d;color:var(--ink);text-decoration:none;font-weight:500}
+.dl a:hover{border-color:var(--acc)}.dl small{color:var(--dim);font-weight:400}
+.links td:first-child{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -76,7 +80,7 @@ th{color:var(--dim);font-weight:500}
 </section>
 
 <main class="wrap">
-  <nav class="toc" aria-label="Sections"><a href="#tools">The tools</a><a href="#spark">Spark</a><a href="#marble">Marble</a><a href="#atlas">Atlas</a><a href="#pipeline">How this splat was made</a><a href="#physics">Splats + physics</a><a href="progressive/">Adding cameras one at a time</a></nav>
+  <nav class="toc" aria-label="Sections"><a href="#tools">The tools</a><a href="#spark">Spark</a><a href="#marble">Marble</a><a href="#atlas">Atlas</a><a href="#pipeline">How this splat was made</a><a href="#physics">Splats + physics</a><a href="progressive/">Adding cameras one at a time</a><a href="#downloads">Slides &amp; links</a></nav>
 
   <section id="tools">
     <p class="kicker">Overview</p>
@@ -192,13 +196,45 @@ worldlabs operations download OPERATION_ID --out scene</pre>
 # gsplat 1.5.3, 7,000 iterations, 37 s on one RTX 4090; writes snaps/*.splat and scene.ply</pre>
     <h3>3. Put it on the web (Spark)</h3>
     <p>Prefer to see the photos arrive one by one, with timings? See <a href="progressive/">adding cameras one at a time</a>.</p>
-    <p>Each saved stage is a <code>.splat</code> file (0.1 to 24.5 MB) loaded as a <code>SplatMesh</code>, as in Spark step 1. Code for all three steps: <a href="https://github.com/ShufanSun/gs-demo-cis7000">github.com/ShufanSun/gs-demo-cis7000</a>.</p>
+    <p>Each saved stage is a <code>.splat</code> file (0.1 to 24.5 MB) loaded as a <code>SplatMesh</code>, as in Spark step 1. Code for all three steps is under <a href="#downloads">Scripts</a> below.</p>
   </section>
 
   <section id="physics">
     <p class="kicker">Going further</p>
     <h2>Splats that move</h2>
     <p>Because each SplatMesh is a three.js object, pieces of a splat can follow a simulation. In the <a href="dominoes/">dominoes demo</a> the dominoes are cut out of the splat; one mode replays the motion reconstructed from the original video, the other hands them to Rapier so you can push them or throw balls.</p>
+  </section>
+
+  <section id="downloads">
+    <p class="kicker">Take it with you</p>
+    <h2>Slides</h2>
+    <p>The CIS 7000 presentation (14 slides): pipeline, installing the tools, visualizations and the one-photo-at-a-time ablation. Speaker notes are in the PowerPoint file.</p>
+    <div class="dl">
+      <a href="slides/GS_Reconstruction_WorldLab_Tools.pptx" download>PowerPoint <small>.pptx · 3.0 MB</small></a>
+      <a href="slides/GS_Reconstruction_WorldLab_Tools.pdf" download>PDF <small>2.7 MB</small></a>
+    </div>
+
+    <h3>Scripts</h3>
+    <table class="links"><tbody>
+      <tr><td><a href="scripts/sfm_sparse.py">sfm_sparse.py</a></td><td>Sparse COLMAP reconstruction of every N-th photo (pycolmap), held-out poses aligned from DL3DV's model</td></tr>
+      <tr><td><a href="scripts/train_real.py">train_real.py</a></td><td>gsplat training on all photos at once, with snapshots and held-out PSNR</td></tr>
+      <tr><td><a href="scripts/train_progressive.py">train_progressive.py</a></td><td>Photos join one at a time; times every stage</td></tr>
+      <tr><td><a href="scripts/run_train_real.sh">run_train_real.sh</a> · <a href="scripts/run_train_prog.sh">run_train_prog.sh</a></td><td>Docker launchers for the two trainers</td></tr>
+      <tr><td><a href="scripts/capture_views.py">capture_views.py</a> · <a href="scripts/train_splat.py">train_splat.py</a> · <a href="scripts/split_splat.py">split_splat.py</a> · <a href="scripts/motion_export.py">motion_export.py</a></td><td>The dominoes demo: Blender capture, training, cutting the splat into rigid pieces, reconstructed motion</td></tr>
+    </tbody></table>
+
+    <h2>Useful links</h2>
+    <table class="links"><tbody>
+      <tr><td><b>World Labs</b></td><td><a href="https://www.worldlabs.ai">worldlabs.ai</a></td></tr>
+      <tr><td><b>Spark</b></td><td><a href="https://sparkjs.dev">sparkjs.dev</a> · <a href="https://sparkjs.dev/examples/">examples</a> · <a href="https://github.com/sparkjsdev/spark">GitHub</a> (MIT)</td></tr>
+      <tr><td><b>Marble</b></td><td><a href="https://marble.worldlabs.ai">marble.worldlabs.ai</a></td></tr>
+      <tr><td><b>Atlas</b></td><td><a href="https://atlas.worldlabs.ai">atlas.worldlabs.ai</a> · <a href="https://docs.atlas.worldlabs.ai/quickstart">API quickstart</a> · <a href="https://www.npmjs.com/package/@worldlabsai/cli">CLI on npm</a></td></tr>
+      <tr><td><b>gsplat</b></td><td><a href="https://docs.gsplat.studio">docs.gsplat.studio</a> · <a href="https://github.com/nerfstudio-project/gsplat">GitHub</a></td></tr>
+      <tr><td><b>COLMAP</b></td><td><a href="https://colmap.github.io">colmap.github.io</a> · <a href="https://github.com/colmap/pycolmap">pycolmap</a></td></tr>
+      <tr><td><b>3D Gaussian Splatting</b></td><td><a href="https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/">Kerbl et al., SIGGRAPH 2023</a></td></tr>
+      <tr><td><b>Data</b></td><td><a href="https://huggingface.co/datasets/DL3DV/DL3DV-Benchmark">DL3DV benchmark</a> (gated: request access) · <a href="https://github.com/cwchenwang/tttLRM">tttLRM</a></td></tr>
+      <tr><td><b>Web</b></td><td><a href="https://threejs.org">three.js</a> · <a href="https://rapier.rs">Rapier</a> (physics in the dominoes demo)</td></tr>
+    </tbody></table>
   </section>
 </main>
 
