@@ -1,22 +1,19 @@
-# Gaussian splatting demo (CIS 7000 tutorial)
+# World Labs tools, hands-on (CIS 7000 tutorial demo)
 
-Live page: open `index.html` (GitHub Pages) or serve `web/` locally (`python -m http.server -d web 8000`).
+Live: https://shufansun.github.io/gs-demo-cis7000/
 
-A 3D Gaussian splat of one reconstructed scene (a domino row and a turntable with a skewer), shown in the browser
-with World Labs' **Spark** on three.js. The skewer and dominoes are cut out of the splat as separate pieces:
-
-- **Reconstructed motion** moves them along a reconstruction of the original video, frame by frame (240 frames).
-- **Live physics** hands the dominoes to **Rapier** (WebAssembly) so you can push them or throw balls.
+- **Main page** (`index.html`): a DL3DV-benchmark scene (`0569e83f…`, the benchmark tttLRM evaluates on) rebuilt from 31 of its 307 photos,
+  rendered with World Labs' **Spark**: replay of the optimization (7 stages), the 31 photo cameras as frustums, a fly-through of
+  their path, and a live SplatEdit eraser. Below it: how to use Spark, Marble and Atlas (API + CLI), and how this splat was made.
+- **Dominoes** (`dominoes/`): a splat whose pieces follow a reconstructed video (and Rapier physics).
 
 ## Pipeline (`scripts/`)
 
-| step | script | what it does |
+| step | script | result on the DL3DV scene |
 |---|---|---|
-| 1 capture | `capture_views.py` (Blender) | renders 120 posed views (800×450) with exact camera poses; stands in for a phone capture + COLMAP |
-| 2 train | `train_splat.py` (gsplat 1.5.3) | 7,000 iterations, 186,386 Gaussians, 47.2 dB PSNR on 15 held-out views, ~23 s on an RTX 4090 |
-| 3 cut | `split_splat.py` | selects each moving object's Gaussians by its box; the rest stays static |
-| 3b motion | `motion_export.py` | per-frame rigid pose of each moving object from the reconstruction |
-| 4 view | `web/index.html` | Spark 2.4.0 + three.js 0.186.1 + Rapier 0.17.3, all from jsDelivr |
+| reconstruct | `sfm_sparse.py` (pycolmap 3.12.6) | every 10th photo (31); all registered; 4,366 SfM points |
+| optimize | `train_real.py` via `run_train_real.sh` (gsplat 1.5.3) | 7,000 iterations, 37 s on an RTX 4090, 20.1 dB on 28 held-out frames, snapshots for the replay |
+| view | `index.html` | Spark 2.4.0 + three.js 0.186.1 from jsDelivr |
 
-With your own photos: run COLMAP (or `ns-process-data`) and train on its output instead of step 1.
-The exported `.ply` is standard 3DGS (SH degree 0), so it also opens in SuperSplat, Blender 5.3 or three.js r186.
+DL3DV is gated on Hugging Face (request access first); the data under `data/` is our trained splat, not the dataset's photos
+except the 31 small thumbnails in `data/cams_atlas.jpg`.

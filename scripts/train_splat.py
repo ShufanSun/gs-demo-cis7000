@@ -75,8 +75,29 @@ def psnr_on(ids):
         return float(np.mean([(-10 * torch.log10(((render(i)[0] - imgs[i]) ** 2).mean())).item() for i in ids]))
 
 
+SNAPS = [int(x) for x in os.environ.get("SNAPS", "").split(",") if x]
+
+
+def save_splat(path):
+    with torch.no_grad():
+        keep = torch.sigmoid(params["opacities"]) > 0.02
+        m = params["means"][keep].cpu().numpy().astype(np.float32); s = torch.exp(params["scales"][keep]).cpu().numpy().astype(np.float32)
+        rgba = np.concatenate([torch.sigmoid(params["colors"][keep]).cpu().numpy(), torch.sigmoid(params["opacities"][keep]).cpu().numpy()[:, None]], 1)
+        q = Fn.normalize(params["quats"][keep], dim=-1).cpu().numpy()          # gsplat quats are wxyz
+        rec = np.zeros(len(m), dtype=[("p", "<f4", 3), ("s", "<f4", 3), ("c", "u1", 4), ("q", "u1", 4)])
+        rec["p"], rec["s"] = m, s
+        rec["c"] = np.clip(rgba * 255, 0, 255).astype(np.uint8); rec["q"] = np.clip(q * 128 + 128, 0, 255).astype(np.uint8)
+        open(path, "wb").write(rec.tobytes())
+        return int(len(m))
+
+
+snap_log = []
+os.makedirs(f"{OUT}/snaps", exist_ok=True)
 t0 = time.time(); log = []
 for it in range(ITERS):
+    if it in SNAPS:
+        snap_log.append(dict(iter=it, gaussians=save_splat(f"{OUT}/snaps/iter_{it:05d}.splat"), heldout_psnr=round(psnr_on(test), 2)))
+        print("snap", snap_log[-1], flush=True)
     vi = train[np.random.randint(len(train))]
     out, info = render(vi)
     strategy.step_pre_backward(params, opts, state, it, info)
@@ -90,7 +111,8 @@ for it in range(ITERS):
         rec = dict(iter=it, gaussians=len(params["means"]), loss=round(loss.item(), 4), seconds=round(time.time() - t0, 1))
         log.append(rec); print(rec, flush=True)
 
-res = dict(iters=ITERS, gaussians=len(params["means"]), train_psnr=round(psnr_on(train[::4]), 2),
+snap_log.append(dict(iter=ITERS, gaussians=save_splat(f"{OUT}/snaps/iter_{ITERS:05d}.splat"), heldout_psnr=round(psnr_on(test), 2)))
+res = dict(snaps=snap_log, iters=ITERS, gaussians=len(params["means"]), train_psnr=round(psnr_on(train[::4]), 2),
            heldout_psnr=round(psnr_on(test), 2), heldout_views=len(test), seconds=round(time.time() - t0, 1), log=log)
 print(res, flush=True)
 json.dump(res, open(f"{OUT}/train_summary.json", "w"), indent=1)
