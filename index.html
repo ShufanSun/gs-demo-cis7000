@@ -290,7 +290,7 @@ try {
   let replay = false, rt = 0;
   $("play").addEventListener("click", () => { replay = !replay; rt = 0; $("play").textContent = replay ? "Stop" : "Replay training"; if (replay) show(0); });
   $("step").addEventListener("input", () => { replay = false; $("play").textContent = "Replay training"; show(+$("step").value); });
-  $("cams").addEventListener("click", () => { camGroup.visible = !camGroup.visible; press("cams", camGroup.visible); });
+  $("cams").addEventListener("click", () => { const on = $("cams").getAttribute("aria-pressed") !== "true"; press("cams", on); camGroup.visible = on && !flying; });
   $("orbit").addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; press("orbit", controls.autoRotate); });
   let erased = false;
   $("erase").addEventListener("click", () => {
@@ -310,6 +310,7 @@ try {
   };
   $("fly").addEventListener("click", () => {
     flying = !flying; press("fly", flying); controls.enabled = !flying;
+    camGroup.visible = !flying && $("cams").getAttribute("aria-pressed") === "true";   // frustums would cut across the fly-through view
     camera.fov = flying ? meta.hfov_deg / meta.aspect * 1.05 : 60; camera.updateProjectionMatrix();
     if (!flying) { controls.target.copy(target); camera.position.set(...meta.start); controls.update(); }
   });
